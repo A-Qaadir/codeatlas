@@ -96,4 +96,4 @@ CodeAtlas treats every analysed repository as untrusted input. See
 
 ## License
 
-To be decided before first public release (an OSI-approved open-source license).
+[MIT](LICENSE) © 2026 Abdul Qaadir Shaikh.
