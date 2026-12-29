@@ -2,6 +2,27 @@
 
 Newest first. One entry per milestone or notable decision.
 
+## 2026-12-29 — Phase 8: Release (complete)
+
+**CI.** `.github/workflows/ci.yml` runs on push/PR to `main`: a backend job
+(Python 3.12 → install deps + editable core, `alembic upgrade head` as a migration
+smoke test, `pytest`) and a frontend job (Node 20 → `npm ci`, `npm run test`,
+`npm run build`). A CI badge was added to the README.
+
+**Demo + screenshots.** Added `examples/sample-project` — a small, intentionally
+non-runnable repo spanning Python/JS/TS with FastAPI, Express and Next.js routes and
+a deliberate `services ↔ models` circular dependency. Imported it end-to-end to
+verify (7 files, 19 symbols, 8 routes, 1 circular-dependency finding) and captured
+real screenshots of the overview and explorer into `docs/images/`, embedded in the
+README.
+
+**Release docs.** `docs/RELEASE_NOTES.md` (v0.1.0) summarizes features, install/run,
+and an honest known-limitations list; the README now points newcomers at the example
+project (or importing CodeAtlas itself via Git).
+
+**Verification:** re-ran the exact CI commands locally (pytest, vitest, next build)
+and the sample-project import; GitHub Actions runs the same on push.
+
 ## 2026-12-29 — Phase 7: Testing + optional AI (complete)
 
 **Optional AI adapter (off by default).** `services/ai.py` adds a provider-agnostic

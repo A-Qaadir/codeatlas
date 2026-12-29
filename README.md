@@ -1,5 +1,7 @@
 # CodeAtlas
 
+[![CI](https://github.com/A-Qaadir/codeatlas/actions/workflows/ci.yml/badge.svg)](https://github.com/A-Qaadir/codeatlas/actions/workflows/ci.yml)
+
 **Intelligent Codebase Analysis Platform** — turn an unfamiliar repository into an
 explorable map of its architecture. CodeAtlas safely indexes source code, extracts
 files, symbols, imports and relationships, and presents them as searchable views
@@ -26,6 +28,15 @@ codeatlas/
 
 See [docs/SYSTEM_ARCHITECTURE.md](docs/SYSTEM_ARCHITECTURE.md) for the design and
 [docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) for the 8-phase plan.
+
+## Screenshots
+
+| Project overview | Dependency explorer |
+| --- | --- |
+| ![Project overview — metrics, languages, routes](docs/images/overview.jpg) | ![Dependency explorer — cycle highlighting, source + symbols](docs/images/explorer.jpg) |
+
+*(Analyzing the bundled [example project](examples/sample-project): three languages,
+eight routes across FastAPI/Express/Next.js, and a detected circular dependency.)*
 
 ## Requirements
 
@@ -78,6 +89,10 @@ and discovers the files (excluding dependencies, build output, binaries, minifie
 assets and likely secrets), and shows the repository's file tree, language mix and
 findings. It never executes the imported code.
 
+New here? Import the bundled [`examples/sample-project`](examples/sample-project)
+(zip it and upload) to see routes, metrics and a circular dependency end-to-end, or
+point the Git importer at this repository to watch CodeAtlas analyze itself.
+
 ## Status
 
 - **Phase 1 — Foundation (complete):** monorepo, Next.js + FastAPI, SQLite +
@@ -108,9 +123,12 @@ findings. It never executes the imported code.
   OpenAI-compatible). AI is off by default — the whole product works with no AI
   configured, and the summary endpoint reports `enabled: false` until a provider
   and key are set. Only the deterministic report is ever sent to the provider.
+- **Phase 8 — Release (complete):** GitHub Actions CI (backend pytest + migration
+  check, frontend Vitest + production build), a bundled example project, real
+  screenshots, this getting-started guide, and [release notes](docs/RELEASE_NOTES.md).
 
-Remaining phases are tracked in the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) and
-[development log](docs/DEVELOPMENT_LOG.md).
+The [roadmap](docs/IMPLEMENTATION_ROADMAP.md) and
+[development log](docs/DEVELOPMENT_LOG.md) track the full history.
 
 ## Security
 
