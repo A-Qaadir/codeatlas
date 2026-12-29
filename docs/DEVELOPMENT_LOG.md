@@ -2,6 +2,38 @@
 
 Newest first. One entry per milestone or notable decision.
 
+## 2026-12-29 — Phase 5: Frontend integration (complete)
+
+**Backend (new read endpoints).** `services/explore.py` + `schemas/code.py`:
+`/files/{id}/content` (size-capped, `is_relative_to` traversal guard, returns text
++ line count), `/symbols?file_id=&kind=` (symbols with their file path), and
+`/search?q=` (case-insensitive `ilike` over file paths and symbol names, capped).
+Added `_get_file_or_404` and reused it for the dependencies + content routes.
+
+**Frontend (React Flow explorer).** Installed `@xyflow/react`. New route
+`/projects/[id]/explore` with a `GraphExplorer` orchestrating:
+- `DependencyGraph` — React Flow view with a deterministic **cycle-safe BFS
+  (shortest-path) layering**, isolated files hidden (with a count), cycle nodes
+  outlined amber and hubs tinted, selection + connected-edge highlighting.
+- `DetailPanel` — per-file symbols (click → highlight range in source), direct
+  imports, **reverse deps** (imported-by), and external specifiers (clickable to
+  navigate), plus `SourceView` (line-numbered, range highlight, scroll-to-line).
+- `SearchBox` — debounced file/symbol search with a results dropdown.
+Overview page gained an "Explore graph" link (shown when analysis is complete).
+
+**Layout fix found via smoke test.** The first layering used longest-path, which
+pushed cycle members arbitrarily far right; switched to BFS shortest-path so a
+cycle no longer inflates columns.
+
+**Verification (this session):**
+- Backend `pytest` → **44 passed** (adds content/symbols/search end-to-end test).
+- Frontend `npm run build` + TypeScript → clean; new `/projects/[id]/explore` route.
+- **Live smoke test** (real uvicorn + `next dev`, sample package imported via HTTP):
+  graph rendered with the `models ↔ service` cycle and `util.py` hidden; clicking a
+  node switched the detail panel; clicking the `compute` symbol highlighted its
+  source lines; searching "User" surfaced the class and navigated to it. The
+  acceptance flow — graph node → jump to source + symbol — works end to end.
+
 ## 2026-12-29 — Phase 4: Graph engine (complete)
 
 **Graph core (`packages/graph`).**

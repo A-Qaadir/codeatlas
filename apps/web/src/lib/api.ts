@@ -62,6 +62,59 @@ export interface Finding {
   evidence: Record<string, unknown>;
 }
 
+export interface GraphNode {
+  id: number;
+  path: string;
+  language: string | null;
+}
+
+export interface GraphEdge {
+  source: number;
+  target: number;
+}
+
+export interface GraphData {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
+
+export interface DepItem {
+  id: number;
+  path: string | null;
+}
+
+export interface DependencyInfo {
+  file_id: number;
+  dependencies: DepItem[];
+  dependents: DepItem[];
+  external: string[];
+}
+
+export interface FileContent {
+  id: number;
+  path: string;
+  language: string | null;
+  content: string;
+  truncated: boolean;
+  lines: number;
+}
+
+export interface Symbol {
+  id: number;
+  file_id: number;
+  path: string;
+  kind: string;
+  name: string;
+  qualified_name: string;
+  start_line: number;
+  end_line: number;
+}
+
+export interface SearchResult {
+  files: GraphNode[];
+  symbols: Symbol[];
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE_URL}${path}`, {
     cache: "no-store",
@@ -125,6 +178,51 @@ export function deleteProject(id: number): Promise<void> {
 
 export function listFindings(id: number, signal?: AbortSignal): Promise<Finding[]> {
   return request<Finding[]>(`/api/projects/${id}/findings`, { signal });
+}
+
+export function getGraph(id: number, signal?: AbortSignal): Promise<GraphData> {
+  return request<GraphData>(`/api/projects/${id}/graph`, { signal });
+}
+
+export function getDependencies(
+  id: number,
+  fileId: number,
+  signal?: AbortSignal,
+): Promise<DependencyInfo> {
+  return request<DependencyInfo>(
+    `/api/projects/${id}/files/${fileId}/dependencies`,
+    { signal },
+  );
+}
+
+export function getFileContent(
+  id: number,
+  fileId: number,
+  signal?: AbortSignal,
+): Promise<FileContent> {
+  return request<FileContent>(`/api/projects/${id}/files/${fileId}/content`, {
+    signal,
+  });
+}
+
+export function listSymbols(
+  id: number,
+  fileId?: number,
+  signal?: AbortSignal,
+): Promise<Symbol[]> {
+  const qs = fileId !== undefined ? `?file_id=${fileId}` : "";
+  return request<Symbol[]>(`/api/projects/${id}/symbols${qs}`, { signal });
+}
+
+export function searchCode(
+  id: number,
+  q: string,
+  signal?: AbortSignal,
+): Promise<SearchResult> {
+  return request<SearchResult>(
+    `/api/projects/${id}/search?q=${encodeURIComponent(q)}`,
+    { signal },
+  );
 }
 
 export function reanalyzeProject(id: number): Promise<ProjectDetail> {

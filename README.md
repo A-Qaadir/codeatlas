@@ -92,6 +92,11 @@ findings. It never executes the imported code.
   relative/absolute, JS/TS relative with extension + index), containment and
   inheritance edges, circular-dependency detection, highly-connected modules,
   and graph / dependency / findings query endpoints with a findings panel in the UI.
+- **Phase 5 — Frontend integration (complete):** an interactive dependency-graph
+  explorer (React Flow) with cycle/hub highlighting, a line-numbered source viewer,
+  per-file symbol detail and direct/reverse dependencies, and file/symbol search —
+  click a graph node (or a search result) to jump to its source and symbols.
+  Backed by new source-content, symbol-listing and search endpoints.
 
 Remaining phases are tracked in the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) and
 [development log](docs/DEVELOPMENT_LOG.md).

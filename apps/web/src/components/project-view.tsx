@@ -117,6 +117,14 @@ export function ProjectView({ id }: { id: number }) {
             </p>
           </div>
           <div className="flex shrink-0 gap-2">
+            {project.status === "completed" && (
+              <Link
+                href={`/projects/${id}/explore`}
+                className="rounded-md border border-indigo-400/40 bg-indigo-500/10 px-3 py-1.5 text-sm text-indigo-200 transition hover:bg-indigo-500/20"
+              >
+                Explore graph
+              </Link>
+            )}
             <button
               onClick={onReanalyze}
               className="rounded-md border border-white/10 px-3 py-1.5 text-sm text-zinc-300 transition hover:border-white/20 hover:text-zinc-100"

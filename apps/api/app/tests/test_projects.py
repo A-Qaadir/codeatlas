@@ -122,6 +122,42 @@ def test_dependencies_are_deduped() -> None:
         assert len(util_deps) == 1
 
 
+def test_content_symbols_and_search() -> None:
+    src = (
+        "class Widget:\n"
+        "    def render(self):\n"
+        "        return 1\n"
+        "\n"
+        "def helper():\n"
+        "    return Widget()\n"
+    )
+    archive = _zip_bytes({"app/widget.py": src})
+
+    with TestClient(app) as client:
+        pid = client.post(
+            "/api/projects/zip",
+            files={"file": ("w.zip", archive, "application/zip")},
+        ).json()["id"]
+        files = client.get(f"/api/projects/{pid}/files").json()
+        fid = next(f["id"] for f in files if f["path"] == "app/widget.py")
+
+        content = client.get(f"/api/projects/{pid}/files/{fid}/content").json()
+        assert content["content"] == src
+        assert content["language"] == "python"
+        assert content["truncated"] is False
+
+        syms = client.get(f"/api/projects/{pid}/symbols", params={"file_id": fid}).json()
+        assert {"Widget", "render", "helper"} <= {s["name"] for s in syms}
+        assert all(s["path"] == "app/widget.py" for s in syms)
+
+        res = client.get(f"/api/projects/{pid}/search", params={"q": "widget"}).json()
+        assert any(f["path"] == "app/widget.py" for f in res["files"])
+        assert any(s["name"] == "Widget" for s in res["symbols"])
+
+        missing = client.get(f"/api/projects/{pid}/files/999999/content")
+        assert missing.status_code == 404
+
+
 def test_git_import_rejects_non_https() -> None:
     with TestClient(app) as client:
         resp = client.post(

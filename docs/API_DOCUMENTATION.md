@@ -43,6 +43,14 @@ Liveness + database connectivity probe (used by the dashboard).
 | `GET` | `/api/projects/{id}/files/{file_id}/dependencies` | Direct `dependencies`, `dependents` (reverse deps), and `external` specifiers |
 | `GET` | `/api/projects/{id}/findings` | Findings: circular dependencies, highly-connected modules, skipped secrets, parse issues, limits |
 
+## Source, symbols & search (phase 5 — implemented)
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/api/projects/{id}/files/{file_id}/content` | Stored source text (size-capped, traversal-guarded) + line count |
+| `GET` | `/api/projects/{id}/symbols?file_id=&kind=` | Symbols (optionally filtered by file or kind), each with its file path |
+| `GET` | `/api/projects/{id}/search?q=` | Case-insensitive file-path and symbol-name matches |
+
 Import endpoints create the project and schedule a background analysis job
 (intake → discovery → parsing). Clients poll `/status` until `status` is
 `completed` or `failed`. Project detail and status include `file_count`,
@@ -52,7 +60,6 @@ Import endpoints create the project and schedule a background analysis job
 
 | Phase | Endpoint | Purpose |
 |---|---|---|
-| 5 | `GET /api/projects/{id}/symbols` · `/search` | Symbol listing and file/symbol search |
 | 6 | `GET /api/projects/{id}/routes` · `/report` | Route inventory and exports |
 
 These are the planned contract; each is specified and tested as its phase lands.

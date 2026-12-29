@@ -22,6 +22,7 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.storage import project_dir, remove_project_dir, upload_zip_path
 from app.models import File, Project
+from app.schemas.code import FileContentRead, SearchResult, SymbolRead
 from app.schemas.graph import DependencyRead, FindingRead, GraphRead
 from app.schemas.project import (
     FileRead,
@@ -29,6 +30,7 @@ from app.schemas.project import (
     ProjectDetail,
     ProjectStatusRead,
 )
+from app.services.explore import get_file_content, list_symbols, search
 from app.services.graph import get_dependencies, get_graph, list_findings
 from app.services.analysis import run_analysis
 from app.services.projects import (
@@ -51,6 +53,14 @@ def _get_project_or_404(db: Session, project_id: int) -> Project:
     if project is None:
         raise HTTPException(status_code=404, detail="Project not found")
     return project
+
+
+def _get_file_or_404(db: Session, project_id: int, file_id: int) -> File:
+    _get_project_or_404(db, project_id)
+    file = db.get(File, file_id)
+    if file is None or file.project_id != project_id:
+        raise HTTPException(status_code=404, detail="File not found")
+    return file
 
 
 @router.get("", response_model=list[ProjectDetail])
@@ -170,11 +180,39 @@ def project_graph(project_id: int, db: Session = Depends(get_db)) -> dict:
 def file_dependencies(
     project_id: int, file_id: int, db: Session = Depends(get_db)
 ) -> dict:
-    _get_project_or_404(db, project_id)
-    file = db.get(File, file_id)
-    if file is None or file.project_id != project_id:
-        raise HTTPException(status_code=404, detail="File not found")
+    _get_file_or_404(db, project_id, file_id)
     return get_dependencies(db, project_id, file_id)
+
+
+@router.get("/{project_id}/files/{file_id}/content", response_model=FileContentRead)
+def file_content(
+    project_id: int, file_id: int, db: Session = Depends(get_db)
+) -> dict:
+    file = _get_file_or_404(db, project_id, file_id)
+    settings = get_settings()
+    data = get_file_content(settings, project_id, file, settings.max_file_bytes)
+    if data is None:
+        raise HTTPException(status_code=404, detail="File content unavailable")
+    return data
+
+
+@router.get("/{project_id}/symbols", response_model=list[SymbolRead])
+def project_symbols(
+    project_id: int,
+    file_id: int | None = None,
+    kind: str | None = None,
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    _get_project_or_404(db, project_id)
+    return list_symbols(db, project_id, file_id=file_id, kind=kind)
+
+
+@router.get("/{project_id}/search", response_model=SearchResult)
+def project_search(
+    project_id: int, q: str, db: Session = Depends(get_db)
+) -> dict:
+    _get_project_or_404(db, project_id)
+    return search(db, project_id, q)
 
 
 @router.get("/{project_id}/findings", response_model=list[FindingRead])
