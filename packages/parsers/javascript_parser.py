@@ -14,6 +14,27 @@ from tree_sitter import Language, Node, Parser
 from schemas.symbols import ParsedImport, ParsedRoute, ParseResult, ParsedSymbol
 
 _EXPRESS_VERBS = {"get", "post", "put", "delete", "patch", "head", "options", "all"}
+# Object names that denote an HTTP router/app, to avoid matching client calls
+# like httpClient.get("/users") or axios.post("/x").
+_ROUTER_NAMES = {"app", "router", "api", "server", "route", "routes"}
+
+
+def _is_router_object(obj: "Node | None") -> bool:
+    if obj is None:
+        return False
+    if obj.type == "identifier":
+        name = _text(obj).lower()
+        return name in _ROUTER_NAMES or name.endswith("router") or name.endswith("app")
+    if obj.type == "member_expression":  # e.g. this.router, self.app
+        prop = obj.child_by_field_name("property")
+        if prop is not None:
+            name = _text(prop).lower()
+            return name in _ROUTER_NAMES or name.endswith("router") or name.endswith("app")
+        return False
+    if obj.type == "call_expression":  # express(), express.Router(), Router()
+        txt = _text(obj).lower()
+        return "express(" in txt or "router(" in txt
+    return False
 
 _DECL_TYPES = {
     "class_declaration",
@@ -215,7 +236,9 @@ def parse_js_ts(source: str, module: str, language: str, *, tsx: bool = False) -
                 prop = fn.child_by_field_name("property")
                 if prop is not None and prop.type == "property_identifier":
                     verb = _text(prop).lower()
-                    if verb in _EXPRESS_VERBS:
+                    if verb in _EXPRESS_VERBS and _is_router_object(
+                        fn.child_by_field_name("object")
+                    ):
                         args = node.child_by_field_name("arguments")
                         path = first_string_arg(args) if args is not None else None
                         if path and path.startswith("/"):

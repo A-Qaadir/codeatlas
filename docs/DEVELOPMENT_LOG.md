@@ -9,8 +9,10 @@ Newest first. One entry per milestone or notable decision.
   `websocket`) and Flask (`@app.route(..., methods=[...])`). Keyed on the decorator
   attribute name, so arbitrary app/router variable names work.
 - JS/TS (Tree-sitter): Express-style `app.get("/x", ...)` calls — a full-tree walk
-  requiring an HTTP verb and a `/`-leading string path (so `map.get("k")` and
-  `.use(...)` are not mistaken for routes).
+  requiring an HTTP verb, a `/`-leading string path, **and** a router-like object
+  (`app`/`router`/`api`/`server`, a `*Router`/`*app` suffix, `this.router`, or an
+  `express()`/`Router()` call). This excludes HTTP *client* calls such as
+  `httpClient.get("/users")` / `axios.post(...)`, as well as `map.get("k")`/`.use()`.
 - Next.js (in the pipeline, path-based): app-router `route.ts` exporting HTTP-verb
   functions, and `pages/api/**`; dynamic `[id]`→`:id`, route groups `(x)` dropped.
 Routes persist to the `routes` table (new `framework` + `line` columns); handlers

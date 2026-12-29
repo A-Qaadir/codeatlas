@@ -33,10 +33,19 @@ def test_express_routes_and_false_positives() -> None:
     src = (
         "router.get('/items', (req, res) => res.json([]))\n"
         "app.post('/items', handler)\n"
+        "userRouter.delete('/u/:id', h)\n"  # *Router suffix counts as a router
         "cache.get('key')\n"  # not a route: path has no leading slash
         "app.use(mw)\n"  # middleware, not a verb route
+        "httpClient.get('/users')\n"  # HTTP client call, not a route
+        "axios.post('/login', body)\n"  # HTTP client call, not a route
     )
     routes = parse_js_ts(src, "srv", "javascript").routes
     got = {(r.method, r.path) for r in routes}
-    assert got == {("GET", "/items"), ("POST", "/items")}
+    assert got == {("GET", "/items"), ("POST", "/items"), ("DELETE", "/u/:id")}
     assert all(r.framework == "express" for r in routes)
+
+
+def test_express_router_from_call_expression() -> None:
+    src = "const r = express.Router()\nexpress().get('/ping', h)\n"
+    got = {(x.method, x.path) for x in parse_js_ts(src, "srv", "javascript").routes}
+    assert got == {("GET", "/ping")}
