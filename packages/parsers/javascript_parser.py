@@ -11,7 +11,9 @@ from functools import lru_cache
 
 from tree_sitter import Language, Node, Parser
 
-from schemas.symbols import ParsedImport, ParseResult, ParsedSymbol
+from schemas.symbols import ParsedImport, ParsedRoute, ParseResult, ParsedSymbol
+
+_EXPRESS_VERBS = {"get", "post", "put", "delete", "patch", "head", "options", "all"}
 
 _DECL_TYPES = {
     "class_declaration",
@@ -199,6 +201,35 @@ def parse_js_ts(source: str, module: str, language: str, *, tsx: bool = False) -
         elif any(c.type == "default" or _text(c) == "default" for c in node.children):
             add("export", "default", line, line)
 
+    def first_string_arg(args: Node) -> str | None:
+        for c in args.named_children:
+            if c.type == "string":
+                return _strip_quotes(_text(c))
+        return None
+
+    def visit_routes(node: Node) -> None:
+        # Express-style: app.get("/x", ...), router.post("/y", handler)
+        if node.type == "call_expression":
+            fn = node.child_by_field_name("function")
+            if fn is not None and fn.type == "member_expression":
+                prop = fn.child_by_field_name("property")
+                if prop is not None and prop.type == "property_identifier":
+                    verb = _text(prop).lower()
+                    if verb in _EXPRESS_VERBS:
+                        args = node.child_by_field_name("arguments")
+                        path = first_string_arg(args) if args is not None else None
+                        if path and path.startswith("/"):
+                            result.routes.append(
+                                ParsedRoute(
+                                    method="*" if verb == "all" else verb.upper(),
+                                    path=path,
+                                    framework="express",
+                                    line=node.start_point[0] + 1,
+                                )
+                            )
+        for c in node.named_children:
+            visit_routes(c)
+
     for child in root.named_children:
         if child.type == "import_statement":
             handle_import(child)
@@ -207,4 +238,5 @@ def parse_js_ts(source: str, module: str, language: str, *, tsx: bool = False) -
         elif child.type in _DECL_TYPES:
             dispatch(child)
 
+    visit_routes(root)
     return result

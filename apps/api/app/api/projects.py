@@ -22,8 +22,11 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.storage import project_dir, remove_project_dir, upload_zip_path
 from app.models import File, Project
+from fastapi.responses import PlainTextResponse
+
 from app.schemas.code import FileContentRead, SearchResult, SymbolRead
 from app.schemas.graph import DependencyRead, FindingRead, GraphRead
+from app.schemas.report import Metrics, RouteRead
 from app.schemas.project import (
     FileRead,
     GitImportRequest,
@@ -32,6 +35,12 @@ from app.schemas.project import (
 )
 from app.services.explore import get_file_content, list_symbols, search
 from app.services.graph import get_dependencies, get_graph, list_findings
+from app.services.insights import (
+    build_report,
+    compute_metrics,
+    get_routes,
+    render_markdown,
+)
 from app.services.analysis import run_analysis
 from app.services.projects import (
     detail_payload,
@@ -40,6 +49,7 @@ from app.services.projects import (
     finding_count,
     latest_run,
     name_from_git_url,
+    route_count,
     symbol_count,
 )
 
@@ -155,6 +165,7 @@ def get_status(project_id: int, db: Session = Depends(get_db)) -> ProjectStatusR
         file_count=file_count(db, project.id),
         symbol_count=symbol_count(db, project.id),
         edge_count=edge_count(db, project.id),
+        route_count=route_count(db, project.id),
         finding_count=finding_count(db, project.id),
         latest_run=latest_run(db, project.id),
     )
@@ -219,6 +230,34 @@ def project_search(
 def project_findings(project_id: int, db: Session = Depends(get_db)) -> list[dict]:
     _get_project_or_404(db, project_id)
     return list_findings(db, project_id)
+
+
+@router.get("/{project_id}/metrics", response_model=Metrics)
+def project_metrics(project_id: int, db: Session = Depends(get_db)) -> dict:
+    _get_project_or_404(db, project_id)
+    return compute_metrics(db, project_id)
+
+
+@router.get("/{project_id}/routes", response_model=list[RouteRead])
+def project_routes(project_id: int, db: Session = Depends(get_db)) -> list[dict]:
+    _get_project_or_404(db, project_id)
+    return get_routes(db, project_id)
+
+
+@router.get("/{project_id}/report")
+def project_report(
+    project_id: int, format: str = "json", db: Session = Depends(get_db)
+):
+    project = _get_project_or_404(db, project_id)
+    report = build_report(db, project)
+    if format == "md":
+        filename = f"{project.name}-report.md".replace("/", "_")
+        return PlainTextResponse(
+            render_markdown(report),
+            media_type="text/markdown",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    return report
 
 
 @router.post("/{project_id}/reanalyze", response_model=ProjectDetail)

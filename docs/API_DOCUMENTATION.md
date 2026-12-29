@@ -51,6 +51,14 @@ Liveness + database connectivity probe (used by the dashboard).
 | `GET` | `/api/projects/{id}/symbols?file_id=&kind=` | Symbols (optionally filtered by file or kind), each with its file path |
 | `GET` | `/api/projects/{id}/search?q=` | Case-insensitive file-path and symbol-name matches |
 
+## Insights & reports (phase 6 — implemented)
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/api/projects/{id}/routes` | Detected API routes (method, path, framework, file, handler) |
+| `GET` | `/api/projects/{id}/metrics` | Counts by language, symbol kind, edge type, route method, finding category |
+| `GET` | `/api/projects/{id}/report?format=json\|md` | Reproducible analysis report; `md` downloads as a Markdown file |
+
 Import endpoints create the project and schedule a background analysis job
 (intake → discovery → parsing). Clients poll `/status` until `status` is
 `completed` or `failed`. Project detail and status include `file_count`,
@@ -58,8 +66,5 @@ Import endpoints create the project and schedule a background analysis job
 
 ## Planned endpoints (later phases)
 
-| Phase | Endpoint | Purpose |
-|---|---|---|
-| 6 | `GET /api/projects/{id}/routes` · `/report` | Route inventory and exports |
-
-These are the planned contract; each is specified and tested as its phase lands.
+Phase 7 adds an optional AI-summary endpoint; the core API is otherwise complete.
+Each endpoint is specified and tested as its phase lands.

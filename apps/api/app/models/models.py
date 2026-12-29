@@ -192,6 +192,8 @@ class Route(Base):
     )
     method: Mapped[str] = mapped_column(String(16), nullable=False)
     path: Mapped[str] = mapped_column(String(2048), nullable=False)
+    framework: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    line: Mapped[int | None] = mapped_column(Integer, nullable=True)
     handler_symbol_id: Mapped[int | None] = mapped_column(
         ForeignKey("symbols.id", ondelete="SET NULL"), nullable=True
     )

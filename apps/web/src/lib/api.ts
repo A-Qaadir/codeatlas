@@ -34,6 +34,7 @@ export interface ProjectDetail {
   file_count: number;
   symbol_count: number;
   edge_count: number;
+  route_count: number;
   finding_count: number;
   latest_run: LatestRun | null;
 }
@@ -44,8 +45,19 @@ export interface ProjectStatus {
   file_count: number;
   symbol_count: number;
   edge_count: number;
+  route_count: number;
   finding_count: number;
   latest_run: LatestRun | null;
+}
+
+export interface RouteInfo {
+  id: number;
+  method: string;
+  path: string;
+  framework: string | null;
+  line: number | null;
+  file: string;
+  handler: string | null;
 }
 
 export interface RepoFile {
@@ -223,6 +235,15 @@ export function searchCode(
     `/api/projects/${id}/search?q=${encodeURIComponent(q)}`,
     { signal },
   );
+}
+
+export function listRoutes(id: number, signal?: AbortSignal): Promise<RouteInfo[]> {
+  return request<RouteInfo[]>(`/api/projects/${id}/routes`, { signal });
+}
+
+/** Absolute URL for the analysis report (for download / open-in-tab). */
+export function reportUrl(id: number, format: "json" | "md"): string {
+  return `${API_BASE_URL}/api/projects/${id}/report?format=${format}`;
 }
 
 export function reanalyzeProject(id: number): Promise<ProjectDetail> {

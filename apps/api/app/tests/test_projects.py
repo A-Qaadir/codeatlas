@@ -158,6 +158,58 @@ def test_content_symbols_and_search() -> None:
         assert missing.status_code == 404
 
 
+def test_routes_metrics_and_report() -> None:
+    archive = _zip_bytes(
+        {
+            "api/main.py": (
+                "from fastapi import APIRouter\n"
+                "router = APIRouter()\n\n"
+                '@router.get("/health")\n'
+                "def health():\n"
+                "    return {}\n\n"
+                '@router.post("/items")\n'
+                "def create():\n"
+                "    return {}\n"
+            ),
+            "server/routes.js": (
+                "const router = express.Router()\n"
+                "router.get('/ping', (req, res) => res.send('ok'))\n"
+            ),
+        }
+    )
+
+    with TestClient(app) as client:
+        pid = client.post(
+            "/api/projects/zip",
+            files={"file": ("r.zip", archive, "application/zip")},
+        ).json()["id"]
+
+        routes = client.get(f"/api/projects/{pid}/routes").json()
+        pairs = {(r["method"], r["path"]) for r in routes}
+        assert {("GET", "/health"), ("POST", "/items"), ("GET", "/ping")} <= pairs
+
+        health = next(r for r in routes if r["path"] == "/health")
+        assert health["handler"] == "health"
+        assert health["framework"] == "fastapi"
+        assert next(r for r in routes if r["path"] == "/ping")["framework"] == "express"
+
+        metrics = client.get(f"/api/projects/{pid}/metrics").json()
+        assert metrics["routes"]["total"] >= 3
+        assert metrics["files"]["total"] >= 2
+        assert "function" in metrics["symbols"]["by_kind"]
+
+        assert client.get(f"/api/projects/{pid}/status").json()["route_count"] >= 3
+
+        report = client.get(f"/api/projects/{pid}/report").json()
+        assert report["project"]["name"]
+        assert len(report["routes"]) >= 3
+
+        md = client.get(f"/api/projects/{pid}/report", params={"format": "md"})
+        assert md.headers["content-type"].startswith("text/markdown")
+        assert "# CodeAtlas report" in md.text
+        assert "/health" in md.text
+
+
 def test_git_import_rejects_non_https() -> None:
     with TestClient(app) as client:
         resp = client.post(

@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import ast
 
-from schemas.symbols import ParsedImport, ParseResult, ParsedSymbol
+from schemas.symbols import ParsedImport, ParsedRoute, ParseResult, ParsedSymbol
+
+_HTTP_METHODS = {"get", "post", "put", "delete", "patch", "head", "options", "trace"}
 
 
 def parse_python(source: str, module: str) -> ParseResult:
@@ -40,6 +42,7 @@ def parse_python(source: str, module: str) -> ParseResult:
                         end_line=end_line(node, node.lineno),
                     )
                 )
+                result.routes.extend(_routes_from_decorators(node))
                 walk(node.body, qn, "function")
 
             elif isinstance(node, ast.ClassDef):
@@ -77,6 +80,57 @@ def parse_python(source: str, module: str) -> ParseResult:
 
     walk(tree.body, module, "module")
     return result
+
+
+def _string_arg(call: ast.Call) -> str | None:
+    for arg in call.args:
+        if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+            return arg.value
+    return None
+
+
+def _methods_kwarg(call: ast.Call) -> list[str] | None:
+    for kw in call.keywords:
+        if kw.arg == "methods" and isinstance(kw.value, (ast.List, ast.Tuple)):
+            vals = [
+                e.value.upper()
+                for e in kw.value.elts
+                if isinstance(e, ast.Constant) and isinstance(e.value, str)
+            ]
+            return vals or None
+    return None
+
+
+def _routes_from_decorators(node: ast.FunctionDef | ast.AsyncFunctionDef) -> list[ParsedRoute]:
+    """Detect FastAPI/Starlette (``@router.get("/x")``) and Flask (``@app.route``) routes."""
+    routes: list[ParsedRoute] = []
+    for dec in node.decorator_list:
+        if not isinstance(dec, ast.Call) or not isinstance(dec.func, ast.Attribute):
+            continue
+        attr = dec.func.attr.lower()
+        path = _string_arg(dec)
+        if path is None:
+            continue
+        line = getattr(dec, "lineno", node.lineno)
+        if attr in _HTTP_METHODS:
+            routes.append(
+                ParsedRoute(method=attr.upper(), path=path, handler=node.name, framework="fastapi", line=line)
+            )
+        elif attr == "websocket":
+            routes.append(
+                ParsedRoute(method="WS", path=path, handler=node.name, framework="fastapi", line=line)
+            )
+        elif attr == "api_route":
+            for m in _methods_kwarg(dec) or ["GET"]:
+                routes.append(
+                    ParsedRoute(method=m, path=path, handler=node.name, framework="fastapi", line=line)
+                )
+        elif attr == "route":  # Flask
+            for m in _methods_kwarg(dec) or ["GET"]:
+                routes.append(
+                    ParsedRoute(method=m, path=path, handler=node.name, framework="flask", line=line)
+                )
+    return routes
 
 
 def _unparse(node: ast.AST) -> str:

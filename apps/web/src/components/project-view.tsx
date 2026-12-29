@@ -6,16 +6,20 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { FileTree } from "@/components/file-tree";
 import { FindingsPanel } from "@/components/findings-panel";
+import { RoutesPanel } from "@/components/routes-panel";
 import { StatusBadge } from "@/components/status-badge";
 import {
   deleteProject,
   getProject,
   listFiles,
   listFindings,
+  listRoutes,
   reanalyzeProject,
+  reportUrl,
   type Finding,
   type ProjectDetail,
   type RepoFile,
+  type RouteInfo,
 } from "@/lib/api";
 
 export function ProjectView({ id }: { id: number }) {
@@ -24,6 +28,7 @@ export function ProjectView({ id }: { id: number }) {
   const [project, setProject] = useState<ProjectDetail | null>(null);
   const [files, setFiles] = useState<RepoFile[]>([]);
   const [findings, setFindings] = useState<Finding[]>([]);
+  const [routes, setRoutes] = useState<RouteInfo[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -31,9 +36,14 @@ export function ProjectView({ id }: { id: number }) {
       const p = await getProject(id);
       setProject(p);
       if (p.status === "completed") {
-        const [f, fd] = await Promise.all([listFiles(id), listFindings(id)]);
+        const [f, fd, rt] = await Promise.all([
+          listFiles(id),
+          listFindings(id),
+          listRoutes(id),
+        ]);
         setFiles(f);
         setFindings(fd);
+        setRoutes(rt);
       }
       setError(null);
     } catch (err) {
@@ -118,12 +128,20 @@ export function ProjectView({ id }: { id: number }) {
           </div>
           <div className="flex shrink-0 gap-2">
             {project.status === "completed" && (
-              <Link
-                href={`/projects/${id}/explore`}
-                className="rounded-md border border-indigo-400/40 bg-indigo-500/10 px-3 py-1.5 text-sm text-indigo-200 transition hover:bg-indigo-500/20"
-              >
-                Explore graph
-              </Link>
+              <>
+                <Link
+                  href={`/projects/${id}/explore`}
+                  className="rounded-md border border-indigo-400/40 bg-indigo-500/10 px-3 py-1.5 text-sm text-indigo-200 transition hover:bg-indigo-500/20"
+                >
+                  Explore graph
+                </Link>
+                <a
+                  href={reportUrl(id, "md")}
+                  className="rounded-md border border-white/10 px-3 py-1.5 text-sm text-zinc-300 transition hover:border-white/20 hover:text-zinc-100"
+                >
+                  Report ↓
+                </a>
+              </>
             )}
             <button
               onClick={onReanalyze}
@@ -153,10 +171,11 @@ export function ProjectView({ id }: { id: number }) {
         </p>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Metric label="Files indexed" value={project.file_count} />
         <Metric label="Symbols" value={project.symbol_count} />
         <Metric label="Relationships" value={project.edge_count} />
+        <Metric label="Routes" value={project.route_count} />
         <Metric label="Findings" value={project.finding_count} />
       </div>
 
@@ -175,6 +194,13 @@ export function ProjectView({ id }: { id: number }) {
           </ul>
         </section>
       )}
+
+      <section className="rounded-xl border border-white/10 bg-white/[0.02] p-5">
+        <h2 className="text-sm font-medium text-zinc-200">API routes</h2>
+        <div className="mt-3">
+          <RoutesPanel routes={routes} />
+        </div>
+      </section>
 
       <section className="rounded-xl border border-white/10 bg-white/[0.02] p-5">
         <h2 className="text-sm font-medium text-zinc-200">Findings</h2>

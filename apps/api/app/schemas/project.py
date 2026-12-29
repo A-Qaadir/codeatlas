@@ -37,6 +37,7 @@ class ProjectDetail(ProjectRead):
     file_count: int
     symbol_count: int
     edge_count: int
+    route_count: int
     finding_count: int
     latest_run: LatestRun | None
 
@@ -47,6 +48,7 @@ class ProjectStatusRead(BaseModel):
     file_count: int
     symbol_count: int
     edge_count: int
+    route_count: int
     finding_count: int
     latest_run: LatestRun | None
 

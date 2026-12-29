@@ -19,12 +19,14 @@ from graph.analysis import find_cycles, highly_connected
 from graph.builder import EdgeSpec, FileInfo, SymbolInfo, build_edges, import_adjacency
 from parsers.base import is_supported
 from parsers.registry import parse_source
-from schemas.symbols import ParsedImport
+from schemas.symbols import ParsedImport, ParsedRoute
 
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.storage import project_source_dir, upload_zip_path
-from app.models import AnalysisRun, Edge, File, Finding, Project, Symbol
+from app.models import AnalysisRun, Edge, File, Finding, Project, Route, Symbol
+
+_NEXT_VERBS = {"GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"}
 
 
 def _utcnow() -> dt.datetime:
@@ -147,6 +149,45 @@ def run_analysis(project_id: int) -> None:
         db.close()
 
 
+def _next_segment(seg: str) -> str | None:
+    """Normalize one Next.js path segment; None drops it (route group)."""
+    if seg.startswith("(") and seg.endswith(")"):
+        return None  # route group, not part of the URL
+    if seg.startswith("[") and seg.endswith("]"):
+        return ":" + seg[1:-1].lstrip(".")  # [id] -> :id, [...slug] -> :slug
+    return seg
+
+
+def _nextjs_routes(path: str, export_names: list[str]) -> list[ParsedRoute]:
+    """Detect Next.js file-based routes (app-router route handlers + pages/api)."""
+    parts = path.split("/")
+    stem = parts[-1].rsplit(".", 1)[0]
+
+    if stem == "route" and "app" in parts:
+        i = parts.index("app")
+        segs = [s for raw in parts[i + 1 : -1] if (s := _next_segment(raw)) is not None]
+        route_path = "/" + "/".join(segs)
+        verbs = [n for n in export_names if n.upper() in _NEXT_VERBS]
+        return [
+            ParsedRoute(method=v.upper(), path=route_path, handler=v, framework="nextjs")
+            for v in verbs
+        ]
+
+    if "pages" in parts:
+        i = parts.index("pages")
+        tail = parts[i + 1 :]
+        if tail and tail[0] == "api":
+            dirs = tail[:-1]
+            if stem != "index":
+                dirs = dirs + [stem]
+            segs = [s for raw in dirs if (s := _next_segment(raw)) is not None]
+            return [
+                ParsedRoute(method="*", path="/" + "/".join(segs), handler="default", framework="nextjs")
+            ]
+
+    return []
+
+
 def _parse_files(
     db, project_id: int, source: Path, file_rows: list[File]
 ) -> tuple[list[SymbolInfo], dict[int, list[ParsedImport]]]:
@@ -207,6 +248,22 @@ def _parse_files(
 
         if parsed.imports:
             imports_by_file[file_row.id] = list(parsed.imports)
+
+        # Routes: parser-detected (FastAPI/Flask/Express) + Next.js file-based.
+        handler_ids = {ps.name: sym.id for ps, sym in pairs}
+        export_names = [ps.name for ps, _ in pairs if ps.kind == "export"]
+        routes = list(parsed.routes) + _nextjs_routes(file_row.path, export_names)
+        for r in routes:
+            db.add(
+                Route(
+                    file_id=file_row.id,
+                    method=r.method,
+                    path=r.path,
+                    framework=r.framework,
+                    line=r.line or None,
+                    handler_symbol_id=handler_ids.get(r.handler) if r.handler else None,
+                )
+            )
 
         if parsed.errors:
             _add_finding(

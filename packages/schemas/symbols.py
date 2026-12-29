@@ -29,11 +29,21 @@ class ParsedImport:
     raw: str = ""  # original statement text (provenance)
 
 
+@dataclass(frozen=True)
+class ParsedRoute:
+    method: str  # GET | POST | ... | * (any)
+    path: str
+    handler: str | None = None  # handler/function name, when detectable
+    framework: str | None = None  # fastapi | flask | express | nextjs
+    line: int = 0
+
+
 @dataclass
 class ParseResult:
     language: str
     symbols: list[ParsedSymbol] = field(default_factory=list)
     imports: list[ParsedImport] = field(default_factory=list)
+    routes: list[ParsedRoute] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
 
 

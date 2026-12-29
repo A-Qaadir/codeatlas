@@ -97,6 +97,10 @@ findings. It never executes the imported code.
   per-file symbol detail and direct/reverse dependencies, and file/symbol search —
   click a graph node (or a search result) to jump to its source and symbols.
   Backed by new source-content, symbol-listing and search endpoints.
+- **Phase 6 — Advanced insights (complete):** API route detection (FastAPI, Flask,
+  Express, Next.js app/pages routers), project metrics (languages, symbol kinds,
+  edge/import stats, route methods), and a reproducible analysis **report** export
+  (JSON + downloadable Markdown). Routes + metrics surface on the overview.
 
 Remaining phases are tracked in the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) and
 [development log](docs/DEVELOPMENT_LOG.md).
