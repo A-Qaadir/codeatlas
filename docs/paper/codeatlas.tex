@@ -1,0 +1,337 @@
+%% CodeAtlas — IEEE conference paper (IEEEtran).
+%% Compile on Overleaf (recommended) or locally:
+%%   pdflatex codeatlas && pdflatex codeatlas
+%% A pre-rendered PDF (codeatlas.pdf) is produced by build_pdf.py and committed
+%% alongside this source for readers without a LaTeX toolchain.
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+
+\begin{document}
+
+\title{CodeAtlas: A Security-First, Zero-Cost Platform for\\
+Interactive Codebase Architecture Analysis}
+
+\author{\IEEEauthorblockN{Abdul Qaadir Shaikh}
+\IEEEauthorblockA{Independent Research Project\\
+\url{https://github.com/A-Qaadir/codeatlas}}}
+
+\maketitle
+
+\begin{abstract}
+Developers routinely confront unfamiliar codebases, yet existing comprehension
+tools are typically commercial, cloud-hosted, or require executing project build
+systems. We present CodeAtlas, an open-source platform that turns a
+repository---supplied as a Git URL or a ZIP archive---into an interactive map of
+its architecture: files, symbols, imports, cross-file dependencies,
+circular-dependency findings, and multi-framework API routes. CodeAtlas is built
+on three principles that distinguish it from prior work: (i) it is
+\emph{security-first}, treating every analyzed repository as untrusted data and
+never executing it, with defenses against SSRF, archive bombs, path traversal,
+and secret leakage; (ii) it is \emph{deterministic and zero-cost}, depending on
+no paid API, database server, or GPU, so results are reproducible and the entire
+system runs on a commodity laptop; and (iii) it treats generative AI as an
+\emph{optional} adapter that summarizes already-extracted facts, never as a
+dependency. A language-neutral core combines Tree-sitter and the Python AST for
+parsing, path-based import resolution, and Tarjan's algorithm for cycle
+detection. We describe the architecture, the analysis methodology, and the
+threat model, and evaluate the system on a parsing throughput benchmark and an
+end-to-end sample analysis.
+\end{abstract}
+
+\begin{IEEEkeywords}
+program comprehension, static analysis, software architecture reconstruction,
+dependency graphs, secure software engineering, developer tools.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Understanding an unfamiliar codebase is one of the most common and most expensive
+activities in software maintenance; empirical studies estimate that developers
+spend the majority of their time reading and comprehending code rather than
+writing it~\cite{mayrhauser1995}. The difficulty grows with scale: entry points
+are unclear, module boundaries are implicit, and harmful structures such as
+circular dependencies~\cite{martin2003} are invisible without tooling.
+
+A range of tools address parts of this problem---IDE navigation, code search
+engines, documentation generators, and dependency-structure analyzers---but they
+share recurring limitations. Many are commercial or cloud-hosted, raising cost
+and confidentiality concerns; some require building or running the target
+project, which is both operationally awkward and a security risk when the code is
+untrusted; and recent AI-assisted assistants can hallucinate about code they have
+not reliably parsed.
+
+We present \textbf{CodeAtlas}, an open-source platform that converts a repository
+into an explorable architectural map. A user supplies a public HTTPS Git URL or a
+ZIP archive; CodeAtlas safely ingests it, extracts files, symbols, imports, and
+relationships, and renders an interactive dependency graph together with
+searchable file and symbol views, API-route inventories, project metrics, and a
+reproducible report. The contributions of this paper are: (1) a security-first
+analysis pipeline that never executes analyzed code and defends the ingestion
+path against a concrete threat model; (2) a deterministic, zero-cost core that
+reproduces identical results and runs without paid services; (3) an optional,
+data-minimizing AI adapter that operates only on extracted facts; and (4) an open
+implementation with continuous integration, a public example, and a performance
+evaluation.
+
+\section{Related Work and Differentiation}
+\textit{Architecture reconstruction.} Recovering architectural views from source
+code is a mature research area; Ducasse and Pollet~\cite{ducasse2009} survey the
+field and classify approaches by goal, process, inputs, and techniques. CodeAtlas
+occupies the bottom-up, quasi-automatic region of that taxonomy: it reconstructs
+file- and symbol-level structure and dependency views directly from source,
+without manual mapping rules.
+
+\textit{Dependency and structure analysis.} The Dependency Structure Matrix (DSM)
+and tools such as Lattix~\cite{sangal2005} let architects model and enforce
+allowable dependencies between subsystems. CodeAtlas shares the emphasis on
+inter-module dependencies and cycle detection, but targets exploratory
+comprehension through an interactive node-link graph rather than matrix-based
+governance, and requires no predefined subsystem hierarchy or design rules.
+
+\textit{Query-based static analysis.} Semmle's QL, the basis of GitHub
+CodeQL~\cite{avgustinov2016}, models a program as a relational database queried
+with an object-oriented logic language, and scales to millions of lines. Such
+systems are powerful but demand that users learn a query language and are oriented
+toward defect and vulnerability hunting. CodeAtlas instead offers direct,
+zero-configuration visual exploration aimed at comprehension.
+
+\textit{Reengineering environments and meta-models.} The FAMIX family of
+meta-models and the Moose platform~\cite{ducasse2005moose} provide extensible,
+language-independent representations for reengineering. CodeAtlas adopts a similar
+normalized, language-neutral schema for symbols, imports, and edges, but packages
+it as a self-contained web application with a fixed, opinionated workflow rather
+than a research toolkit.
+
+\textit{Documentation and commercial comprehension tools.}
+Doxygen~\cite{doxygen} generates reference documentation and call/collaboration
+diagrams from annotated source; SciTools Understand~\cite{understand} and
+code-search platforms such as Sourcegraph~\cite{sourcegraph} provide navigation
+and cross-referencing. These are valuable but are variously commercial,
+documentation-oriented, or focused on search rather than architecture, and
+several integrate build systems.
+
+\textit{How CodeAtlas differs.} Three properties jointly separate CodeAtlas from
+the above. First, \textbf{it never executes analyzed code and hardens the whole
+ingestion path} (Section~\ref{sec:security}), whereas many tools assume a
+buildable, trusted project. Second, \textbf{it is zero-cost and fully local}: no
+paid API, managed database, container orchestration, or GPU is required, and the
+analysis is deterministic, so a given commit always yields the same report.
+Third, \textbf{AI is optional and data-minimizing}: the summary feature is
+disabled unless the operator supplies their own key, and even then only the
+deterministic textual report---never raw source---is sent to the provider. We are
+not aware of a prior open tool that combines interactive multi-language
+architecture visualization, multi-framework API-route detection, and an explicit
+non-execution threat model in a single zero-cost package.
+
+\section{System Architecture}
+CodeAtlas is a modular monorepo with a strict separation between the analysis
+core and its delivery surfaces, so the core can be tested without a server or
+browser. Four tiers cooperate:
+
+\textbf{1) Web UI.} A Next.js (App Router) and TypeScript frontend, styled with
+Tailwind CSS, renders the dashboard, project overview, and an interactive
+dependency explorer built on React Flow. It communicates with the backend through
+a single typed REST client.
+
+\textbf{2) API layer.} A FastAPI service exposes project CRUD, repository intake,
+and read-side queries (graph, dependencies, symbols, search, routes, metrics,
+report, optional summary), with Pydantic models defining the contract and OpenAPI
+documentation generated automatically.
+
+\textbf{3) Analysis core.} A framework-agnostic Python package set:
+\emph{parsers} (Tree-sitter adapters plus the Python AST) normalizing output to
+one internal schema; an \emph{analyzer} orchestrating the pipeline (intake,
+discovery, parse, graph); a \emph{graph} engine performing import resolution,
+edge construction, cycle detection, and reverse-dependency queries; and shared
+\emph{schemas} for nodes and edges.
+
+\textbf{4) Persistence.} SQLite accessed through SQLAlchemy 2.0, with Alembic
+migrations as the schema source of truth; the backing store can be upgraded to
+PostgreSQL by changing a single connection string. An \emph{optional} AI adapter
+sits beside the services and is inert unless configured.
+
+Long analyses run as in-process background jobs that report status, so the UI can
+poll progress; no external queue or broker is required for the single-user
+deployment.
+
+\section{Analysis Methodology}
+\subsection{Ingestion and Discovery}
+A project is created from a Git URL or ZIP upload. The file set is discovered by
+walking the extracted tree while excluding dependency directories, build output,
+binary and minified assets, and files that match secret-bearing patterns. Each
+retained file is recorded with its path, language, size, and a content hash.
+
+\subsection{Parsing and Normalization}
+Python sources are parsed with the standard-library AST; JavaScript and
+TypeScript with Tree-sitter~\cite{treesitter}, an incremental parser-generator
+that yields concrete syntax trees robust to minor errors. Both front-ends emit a
+single normalized representation---symbols (classes, functions, methods,
+variables, exports), imports, and routes---so downstream stages are
+language-independent, echoing the exchange-model philosophy of
+FAMIX~\cite{ducasse2005moose}.
+
+\subsection{Import Resolution and Graph Construction}
+Imports are resolved to in-project files by a path-based resolver that handles
+Python absolute and relative modules and JavaScript/TypeScript relative paths with
+extension and index-file conventions. Resolved imports become directed edges;
+containment and inheritance produce further edges. Each edge carries resolution
+status and provenance, so unresolved (external) imports are counted rather than
+silently dropped.
+
+\subsection{Findings: Cycles and Hubs}
+Circular dependencies are detected by computing strongly connected components of
+the import graph with Tarjan's linear-time algorithm~\cite{tarjan1972}; any
+component of size greater than one is reported as a cycle, violating the
+acyclic-dependencies principle~\cite{martin2003}. Highly connected ``hub''
+modules are flagged when their combined in- and out-degree exceeds a threshold.
+Findings are surfaced in the UI and highlighted in the graph.
+
+\subsection{API-Route Detection}
+CodeAtlas extracts HTTP routes across four frameworks: FastAPI/Starlette and
+Flask decorators from the Python AST; Express-style verb calls from the JS/TS
+trees, restricted to router-like objects to avoid misclassifying HTTP client
+calls; and Next.js App- and Pages-Router handlers inferred from file paths. Each
+route records its method, path, framework, source location, and best-effort
+handler symbol.
+
+\subsection{Metrics and Reproducible Report}
+The system aggregates metrics (language and symbol-kind distributions, edge and
+import-resolution statistics, route methods, and finding categories) and
+assembles a report as a pure function of the stored analysis---excluding
+wall-clock time---so the same analysis always serializes to an identical JSON or
+Markdown document. This reproducibility supports diffing architectural reports
+across commits.
+
+\section{Security Model}\label{sec:security}
+CodeAtlas treats every analyzed repository as untrusted input and adopts a
+non-execution stance: it parses but never runs project code, and never invokes
+project build, test, or install scripts. The ingestion path defends a concrete
+threat model:
+
+\textit{Server-side request forgery.} Git import accepts only HTTPS URLs,
+resolves the host and rejects private, loopback, and reserved address ranges,
+restricts the port, and disables redirects, hooks, and symlink checkout during
+cloning.
+
+\textit{Archive attacks.} ZIP extraction enforces entry-count and total-size
+limits (defeating decompression bombs), rejects path-traversal entries, and skips
+symbolic-link entries, so extraction cannot escape its sandbox directory.
+
+\textit{Secret and content safety.} Files matching secret patterns are not
+indexed; the read-side content endpoint re-validates that every requested path
+stays within the project's source directory, blocking both relative and absolute
+traversal. Credentials are never logged.
+
+\textit{AI data minimization.} When the optional summary is enabled, only the
+deterministic report is transmitted to the configured provider; raw source is
+never sent. Because report fields can contain repository-derived strings, the
+generated summary is treated as advisory text and is never executed or acted upon,
+limiting the impact of prompt-injection attempts~\cite{owasp_llm}.
+
+\section{Optional AI Integration}
+Generative AI is a strict add-on. A single predicate gates the feature: it is
+active only when both a provider and an API key are configured, and the summary
+endpoint otherwise reports that AI is disabled while every other capability
+continues to work. The adapter is provider-agnostic---supporting Anthropic and
+OpenAI-compatible endpoints---and the HTTP dependency is imported lazily, so it is
+needed only when AI is actually used. Summaries are generated on demand, incurring
+provider cost only on explicit request, and operate solely on the extracted
+report, keeping the core product free and self-contained.
+
+\section{Implementation}
+The backend uses FastAPI, SQLAlchemy 2.0, and Pydantic on Python 3.12; parsing
+uses Tree-sitter grammars for JavaScript and TypeScript and the Python AST. The
+frontend uses Next.js, React, TypeScript, Tailwind CSS, and React Flow. The
+analysis core is dependency-light and importable independently of the web stack.
+Continuous integration runs on every push and pull request: a backend job
+installs dependencies, applies all migrations from an empty database as a schema
+smoke test, and runs the test suite; a frontend job installs, runs unit tests, and
+produces a production build. The codebase ships with a public example project and
+getting-started documentation so a newcomer can clone and run it.
+
+\section{Evaluation}
+\subsection{Parsing Throughput}
+A reproducible benchmark generates synthetic Python and TypeScript files in memory
+and times the two CPU-bound stages---per-file parsing and cycle
+detection---without touching the database, network, or any analyzed code. On a
+commodity laptop (no GPU), parsing sustains on the order of 7{,}000 files/s for
+1{,}000 synthetic files, and Tarjan cycle detection over a 1{,}000-node ring
+completes in a few milliseconds. These figures confirm that the core stages are
+not a bottleneck for typical repositories.
+
+\subsection{End-to-End Example}
+A bundled multi-language example (Python, JavaScript, TypeScript) with FastAPI,
+Express, and Next.js routes and a deliberate circular dependency is analyzed
+end-to-end. CodeAtlas correctly reports seven files across three languages,
+nineteen symbols, twenty-three relationships, eight routes across the three
+frameworks with resolved handlers, and exactly one circular-dependency finding for
+the intended import loop, which the explorer highlights.
+
+\subsection{Quality Assurance}
+The project maintains an automated test suite---sixty-two backend tests (including
+security tests for traversal defenses and archive-symlink skipping, and AI-adapter
+tests that stub the network) and eight frontend unit tests---all passing in
+continuous integration alongside a clean production build and a from-scratch
+migration check.
+
+\section{Limitations and Future Work}
+Deep symbol extraction currently covers Python and JavaScript/TypeScript; other
+languages are discovered and counted but not parsed into symbols, and adding
+front-ends is the main avenue for broader coverage. Route and framework labeling
+is heuristic. The live AI request path is exercised in tests through a stubbed
+transport rather than a real provider, by design, to preserve the zero-cost
+guarantee. The current deployment is a single-user MVP backed by SQLite without
+authentication, and the source viewer and search are not yet tuned for very large
+repositories. Planned work includes additional language front-ends, component- and
+end-to-end UI tests, incremental re-analysis, and multi-user persistence.
+
+\section{Conclusion}
+CodeAtlas shows that effective, interactive codebase comprehension does not
+require commercial services, cloud execution, or trusting the analyzed code. By
+combining a deterministic, language-neutral analysis core with a security-first
+ingestion path and a strictly optional AI layer, it delivers architecture maps,
+dependency and cycle analysis, and multi-framework route detection at zero cost on
+commodity hardware. The open implementation, continuous integration, and bundled
+example make the system reproducible and immediately usable.
+
+\begin{thebibliography}{00}
+\bibitem{tarjan1972} R. E. Tarjan, ``Depth-first search and linear graph
+algorithms,'' \emph{SIAM J. Comput.}, vol. 1, no. 2, pp. 146--160, 1972.
+\bibitem{ducasse2009} S. Ducasse and D. Pollet, ``Software architecture
+reconstruction: A process-oriented taxonomy,'' \emph{IEEE Trans. Softw. Eng.},
+vol. 35, no. 4, pp. 573--591, 2009.
+\bibitem{avgustinov2016} P. Avgustinov, O. de Moor, M. Peyton Jones, and
+M. Sch\"afer, ``QL: Object-oriented queries on relational data,'' in \emph{Proc.
+30th Eur. Conf. Object-Oriented Program. (ECOOP)}, LIPIcs vol. 56, 2016,
+pp. 2:1--2:25.
+\bibitem{sangal2005} N. Sangal, E. Jordan, V. Sinha, and D. Jackson, ``Using
+dependency models to manage complex software architecture,'' in \emph{Proc. ACM
+OOPSLA}, 2005, pp. 167--176.
+\bibitem{martin2003} R. C. Martin, \emph{Agile Software Development: Principles,
+Patterns, and Practices}. Upper Saddle River, NJ: Prentice Hall, 2003.
+\bibitem{mayrhauser1995} A. von Mayrhauser and A. M. Vans, ``Program
+comprehension during software maintenance and evolution,'' \emph{Computer},
+vol. 28, no. 8, pp. 44--55, 1995.
+\bibitem{treesitter} M. Brunsfeld \emph{et al.}, ``Tree-sitter: An incremental
+parsing system for programming tools,'' 2018. [Online]. Available:
+\url{https://tree-sitter.github.io}
+\bibitem{owasp_llm} OWASP Foundation, ``OWASP Top 10 for Large Language Model
+Applications,'' 2025. [Online]. Available:
+\url{https://owasp.org/www-project-top-10-for-large-language-model-applications/}
+\bibitem{doxygen} D. van Heesch, ``Doxygen: Source code documentation generator
+tool.'' [Online]. Available: \url{https://www.doxygen.nl}
+\bibitem{ducasse2005moose} S. Ducasse, T. G\^irba, and O. Nierstrasz, ``Moose: A
+collaborative and extensible reengineering environment,'' in \emph{Tools for
+Software Maintenance and Reengineering}, 2005.
+\bibitem{understand} SciTools, ``Understand: Static code analysis tool.''
+[Online]. Available: \url{https://scitools.com}
+\bibitem{sourcegraph} Sourcegraph, ``Universal code search and intelligence.''
+[Online]. Available: \url{https://sourcegraph.com}
+\end{thebibliography}
+
+\end{document}

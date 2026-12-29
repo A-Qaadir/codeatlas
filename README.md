@@ -26,10 +26,14 @@ codeatlas/
 └─ scripts/    # benchmark + dev helpers
 ```
 
-See [docs/SYSTEM_ARCHITECTURE.md](docs/SYSTEM_ARCHITECTURE.md) for the design and
-[docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) for the 8-phase plan.
+See [docs/SYSTEM_ARCHITECTURE.md](docs/SYSTEM_ARCHITECTURE.md) for the design,
+[docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) for the 8-phase plan,
+and the [IEEE paper](docs/paper/codeatlas.pdf) ([LaTeX source](docs/paper/codeatlas.tex))
+for the design rationale and how CodeAtlas differs from prior tools.
 
 ## Screenshots
+
+![Dashboard — live backend connection and imported projects](docs/images/dashboard.jpg)
 
 | Project overview | Dependency explorer |
 | --- | --- |

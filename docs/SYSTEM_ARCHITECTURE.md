@@ -45,8 +45,25 @@ Intake            Analyzer            Query services
 5. Long analyses run as background jobs with progress and cancellation
    (in-process worker first; no Redis in the MVP).
 
-## Phase 1 state
+## Analysis pipeline
 
-Frontend, backend, database, migrations and the `/api/health` contract are wired
-and verified end-to-end. The analysis packages are scaffolded and filled in from
-phase 3 onward.
+```
+intake (Git/ZIP, safe checks) → discovery (walk, filter, hash)
+   → parse (Tree-sitter + Python ast → normalized symbols/imports/routes)
+   → graph (import resolution → edges → Tarjan cycles, hubs)
+   → persist → query/report/optional AI summary
+```
+
+The pipeline runs as an in-process background job per project; the UI polls
+`/status` until it reaches `completed` or `failed`. See
+[ANALYSIS_PIPELINE.md](ANALYSIS_PIPELINE.md) for stage detail and
+[DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) for the data model.
+
+## Current state (all 8 phases complete)
+
+Frontend, backend, database, migrations, the full analysis pipeline, the
+interactive explorer, route/metric insights, the reproducible report, and the
+optional AI adapter are implemented and verified end-to-end. Continuous
+integration (`.github/workflows/ci.yml`) runs the backend tests + a from-scratch
+migration check and the frontend unit tests + production build on every push. The
+design and differentiation are written up in the [IEEE paper](paper/codeatlas.pdf).
