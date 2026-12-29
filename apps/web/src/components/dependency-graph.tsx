@@ -15,9 +15,11 @@ import "@xyflow/react/dist/style.css";
 
 import type { GraphData } from "@/lib/api";
 
-function basename(path: string): string {
-  const parts = path.split("/");
-  return parts[parts.length - 1] || path;
+/** Last two path segments (parentdir/name), to disambiguate like-named files. */
+function shortLabel(path: string): string {
+  const parts = path.split("/").filter(Boolean);
+  if (parts.length <= 1) return path;
+  return parts.slice(-2).join("/");
 }
 
 /** Deterministic left-to-right layered layout (longest-path, cycle-bounded). */
@@ -96,7 +98,21 @@ function buildLayout(
     return {
       id: String(n.id),
       position: { x: col * 240 + 24, y: row * 64 + 24 },
-      data: { label: basename(n.path) },
+      data: {
+        label: (
+          <span
+            title={n.path}
+            style={{
+              display: "block",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {shortLabel(n.path)}
+          </span>
+        ),
+      },
       draggable: false,
       style: {
         background: selected ? "#312e81" : isHub ? "#1e1b4b" : "#18181b",
