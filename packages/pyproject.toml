@@ -1,0 +1,12 @@
+[project]
+name = "codeatlas-analyzer"
+version = "0.1.0"
+description = "CodeAtlas framework-agnostic analysis core (discovery, parsers, graph, schemas)."
+requires-python = ">=3.12"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["analyzer", "parsers", "graph", "schemas"]

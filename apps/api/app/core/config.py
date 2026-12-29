@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     # pointing this at a postgresql+psycopg URL.
     database_url: str = "sqlite:///./codeatlas.db"
 
+    # Where cloned/extracted repositories are stored (gitignored).
+    data_dir: str = "./data"
+
     # --- CORS --------------------------------------------------------------
     frontend_origin: str = "http://localhost:3000"
 
@@ -38,6 +41,7 @@ class Settings(BaseSettings):
     max_total_source_bytes: int = 200_000_000
     max_file_count: int = 50_000
     analysis_timeout_seconds: int = 600
+    git_clone_timeout_seconds: int = 300
 
     # --- Optional AI (never required for core features) --------------------
     ai_provider: str | None = None            # e.g. "openai", "anthropic"

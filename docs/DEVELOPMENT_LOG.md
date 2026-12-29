@@ -2,6 +2,48 @@
 
 Newest first. One entry per milestone or notable decision.
 
+## 2026-12-29 — Phase 2: Repository intake (complete)
+
+**Analysis core (`packages/`).** Added a framework-agnostic discovery + intake
+layer, installed into the backend venv as an editable package
+(`codeatlas-analyzer`):
+- `analyzer.languages` — extension/filename → language map; binary-extension set.
+- `analyzer.exclusions` — excluded dirs (node_modules, .git, dist, .venv, …),
+  lockfiles and minified assets.
+- `analyzer.secrets` — likely-secret detection (`.env`, `*.pem`, `id_rsa`, …),
+  with `.example`/`.sample`/`.template` treated as safe.
+- `analyzer.discovery` — read-only tree walk → manifest (POSIX paths, language,
+  size, sha-256), null-byte binary sniff, symlink-skip, size/count limits.
+- `analyzer.intake` — `safe_extract_zip` (path-traversal, bomb and symlink
+  defenses, streamed per-entry caps) and `validate_git_url` + `clone_repository`
+  (HTTPS-only, DNS-resolved private/reserved-IP rejection, standard-port-only,
+  non-interactive clone with hooks/symlinks/redirects disabled, timeout).
+
+**Backend.** Project CRUD + intake router (`/api/projects`, `/git`, `/zip`,
+`/{id}`, `/status`, `/files`, `/reanalyze`, DELETE). Background analysis job
+(own DB session) runs intake → discovery, persists `File` rows, records skipped
+secrets and limit hits as `Finding`s, and tracks an `AnalysisRun`. Stored
+sources live under a gitignored `data/` dir and are removed on project delete.
+
+**Frontend.** Add-repository form (Git URL / ZIP tabs), dashboard project list
+with live polling + delete, and a project overview page (status polling, metrics,
+language distribution, collapsible file-tree explorer).
+
+**Verification (this session):**
+- `pytest` → **19 passed** (health, models, 4 project/intake API tests, 12 core
+  discovery/intake tests incl. traversal, zip-bomb, SSRF).
+- Frontend production build + typecheck pass (dynamic `/projects/[id]` route via
+  Suspense for Cache Components).
+- Live HTTP check: ZIP import on a running server → status `completed`, 4 files
+  indexed, `node_modules`/lockfile/`.env` correctly excluded, `.env` recorded as
+  a finding.
+
+**Decisions / notes.** Background jobs use FastAPI `BackgroundTasks` (in-process,
+no Redis). `validate_git_url` guards SSRF at submit time; a residual DNS-rebinding
+/ redirect TOCTOU risk is mitigated (redirects disabled, re-validation) and
+documented. Actual Git cloning needs network + `git` and is exercised manually,
+not in the unit suite.
+
 ## 2026-12-29 — Phase 0 & Phase 1
 
 **Phase 0 — planning.** Read the project blueprint; inspected the environment

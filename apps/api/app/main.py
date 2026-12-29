@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.api.health import router as health_router
+from app.api.projects import router as projects_router
 from app.core.config import get_settings
 from app.core.database import init_db
 
@@ -41,6 +42,7 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(health_router, prefix="/api")
+    app.include_router(projects_router, prefix="/api")
 
     @app.get("/", tags=["root"])
     def root() -> dict[str, str]:

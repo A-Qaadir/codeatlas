@@ -6,8 +6,8 @@ results recorded in [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md).
 | Phase | Deliverable | Acceptance | Status |
 |---|---|---|---|
 | **1 Foundation** | Monorepo; Next.js + FastAPI; SQLite + SQLAlchemy models; Alembic; `/api/health`; FE↔BE wiring | Both start; health passes; DB initialises; FE reaches BE | ✅ Done |
-| **2 Repository intake** | Project CRUD; Git-HTTPS + ZIP intake (SSRF/zip-bomb/traversal defenses); discovery + manifest; job status | Import a small repo → see its file tree | ◻ Next |
-| **3 Static analysis** | Python + JS/TS parsing → normalized symbols/imports; fixture tests | Sample repo → correct files/classes/functions/imports | ◻ |
+| **2 Repository intake** | Project CRUD; Git-HTTPS + ZIP intake (SSRF/zip-bomb/traversal defenses); discovery + manifest; job status | Import a small repo → see its file tree | ✅ Done |
+| **3 Static analysis** | Python + JS/TS parsing → normalized symbols/imports; fixture tests | Sample repo → correct files/classes/functions/imports | ◻ Next |
 | **4 Graph engine** | Graph construction; direct + reverse deps; cycle detection; queries | Sample project → meaningful, testable graph | ◻ |
 | **5 Frontend integration** | Overview, explorer, source viewer, symbol detail, search, interactive graph | Graph node → jump to source + symbol | ◻ |
 | **6 Advanced insights** | Metrics; route/API detection; findings; summaries; MD/JSON export | Reproducible analysis reports | ◻ |

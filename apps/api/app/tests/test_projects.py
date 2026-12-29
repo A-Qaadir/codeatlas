@@ -1,0 +1,86 @@
+"""End-to-end tests for project CRUD and repository intake (ZIP path)."""
+
+from __future__ import annotations
+
+import io
+import zipfile
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+
+def _zip_bytes(entries: dict[str, str]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, content in entries.items():
+            zf.writestr(name, content)
+    return buf.getvalue()
+
+
+def test_zip_import_runs_discovery_end_to_end() -> None:
+    archive = _zip_bytes(
+        {
+            "src/main.py": "print('hi')\n",
+            "web/app.ts": "export const x = 1;\n",
+            "README.md": "# demo\n",
+            "node_modules/left-pad/index.js": "module.exports = 1;\n",
+            "package-lock.json": "{}\n",
+            ".env": "SECRET=supersecret\n",
+        }
+    )
+
+    with TestClient(app) as client:
+        resp = client.post(
+            "/api/projects/zip",
+            files={"file": ("demo.zip", archive, "application/zip")},
+            data={"name": "demo"},
+        )
+        assert resp.status_code == 201, resp.text
+        project_id = resp.json()["id"]
+
+        # TestClient waits for background tasks, so analysis is done here.
+        status = client.get(f"/api/projects/{project_id}/status").json()
+        assert status["status"] == "completed", status
+        assert status["finding_count"] >= 1  # the skipped .env secret
+
+        files = client.get(f"/api/projects/{project_id}/files").json()
+        paths = {f["path"] for f in files}
+
+        assert {"src/main.py", "web/app.ts", "README.md"} <= paths
+        assert not any("node_modules" in p for p in paths)
+        assert "package-lock.json" not in paths
+        assert ".env" not in paths
+
+
+def test_git_import_rejects_non_https() -> None:
+    with TestClient(app) as client:
+        resp = client.post(
+            "/api/projects/git", json={"url": "http://github.com/foo/bar.git"}
+        )
+        assert resp.status_code == 400
+
+
+def test_zip_import_rejects_non_zip() -> None:
+    with TestClient(app) as client:
+        resp = client.post(
+            "/api/projects/zip",
+            files={"file": ("notes.txt", b"hello", "text/plain")},
+        )
+        assert resp.status_code == 400
+
+
+def test_list_and_delete_project() -> None:
+    archive = _zip_bytes({"a.py": "x = 1\n"})
+    with TestClient(app) as client:
+        created = client.post(
+            "/api/projects/zip",
+            files={"file": ("x.zip", archive, "application/zip")},
+        ).json()
+        pid = created["id"]
+
+        listing = client.get("/api/projects").json()
+        assert any(p["id"] == pid for p in listing)
+
+        assert client.delete(f"/api/projects/{pid}").status_code == 204
+        assert client.get(f"/api/projects/{pid}").status_code == 404

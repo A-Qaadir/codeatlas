@@ -22,16 +22,27 @@ Liveness + database connectivity probe (used by the dashboard).
   "version": "0.1.0", "database": "ok" }
 ```
 
+## Projects & intake (phase 2 — implemented)
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/api/projects` | List projects (newest first) with status + counts |
+| `POST` | `/api/projects/git` | Import a public HTTPS Git URL `{url, name?}` (400 if unsafe) |
+| `POST` | `/api/projects/zip` | Import a ZIP (multipart `file`, `name?`; 413 if too large) |
+| `GET` | `/api/projects/{id}` | Project detail (status, file/finding counts, latest run) |
+| `GET` | `/api/projects/{id}/status` | Analysis status + latest run |
+| `GET` | `/api/projects/{id}/files` | Discovered file manifest |
+| `POST` | `/api/projects/{id}/reanalyze` | Re-run analysis |
+| `DELETE` | `/api/projects/{id}` | Delete project + all analysis data (and stored source) |
+
+Import endpoints create the project and schedule a background analysis job
+(intake → discovery). Clients poll `/status` until `status` is `completed` or
+`failed`.
+
 ## Planned endpoints (later phases)
 
 | Phase | Endpoint | Purpose |
 |---|---|---|
-| 2 | `POST /api/projects` | Create a project (Git URL or ZIP) |
-| 2 | `GET /api/projects` / `GET /api/projects/{id}` | List / fetch projects |
-| 2 | `DELETE /api/projects/{id}` | Delete a project + all analysis data |
-| 2 | `POST /api/projects/{id}/analyze` | Start an analysis run |
-| 2 | `GET /api/projects/{id}/status` | Analysis progress |
-| 2 | `GET /api/projects/{id}/files` | Repository manifest / tree |
 | 3–4 | `GET /api/projects/{id}/symbols` · `/graph` | Symbols and dependency graph |
 | 5 | `GET /api/projects/{id}/search` | File/symbol search |
 | 6 | `GET /api/projects/{id}/routes` · `/findings` · `/report` | Routes, findings, exports |

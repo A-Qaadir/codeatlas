@@ -38,6 +38,16 @@ includes the optional AI layer, which is given repository text strictly as data.
   (cascade delete).
 - Safe, non-revealing error messages are returned to clients.
 
+## Known limitations (reported honestly)
+
+- **Git SSRF — residual TOCTOU.** `validate_git_url` resolves DNS and rejects
+  private/reserved addresses before cloning, and cloning disables redirects,
+  hooks and symlinks. A determined DNS-rebinding attacker could still race the
+  resolution. For untrusted multi-user hosting, clone from an egress-restricted
+  network or sandbox. Single-user local use is the MVP's target.
+- Secret detection is heuristic (name-based); it reduces but does not eliminate
+  the chance of indexing a sensitive file.
+
 ## Reporting a vulnerability
 
 Until a public contact is published, open a private security advisory on the

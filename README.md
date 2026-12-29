@@ -42,7 +42,8 @@ cd apps/api
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-alembic upgrade head          # create the SQLite schema
+pip install -e ..\..\packages   # the analysis core (discovery, parsers, graph)
+alembic upgrade head            # create the SQLite schema
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -69,10 +70,22 @@ npm run dev
 Open <http://localhost:3000>. The dashboard shows a live **Backend connection**
 card that confirms the frontend can reach the API end-to-end.
 
+## Usage
+
+From the dashboard, click **Add repository** and either paste a **public HTTPS Git
+URL** or upload a **ZIP** archive. CodeAtlas validates the input, safely extracts
+and discovers the files (excluding dependencies, build output, binaries, minified
+assets and likely secrets), and shows the repository's file tree, language mix and
+findings. It never executes the imported code.
+
 ## Status
 
-**Phase 1 — Foundation (complete):** monorepo, Next.js + FastAPI skeletons, SQLite +
-SQLAlchemy models, Alembic migrations, `/api/health`, and frontend↔backend wiring.
+- **Phase 1 — Foundation (complete):** monorepo, Next.js + FastAPI, SQLite +
+  SQLAlchemy models, Alembic migrations, `/api/health`, FE↔BE wiring.
+- **Phase 2 — Repository intake (complete):** project CRUD, safe Git-HTTPS + ZIP
+  import (SSRF / zip-bomb / path-traversal defenses), file discovery + manifest,
+  background analysis jobs with status, and the import/overview/explorer UI.
+
 Remaining phases are tracked in the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) and
 [development log](docs/DEVELOPMENT_LOG.md).
 
