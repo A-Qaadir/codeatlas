@@ -87,6 +87,41 @@ def test_circular_dependency_and_graph_queries() -> None:
         assert any(d["path"] == "b.py" for d in deps["dependents"])
 
 
+def test_dependencies_are_deduped() -> None:
+    # __init__ imports the same submodule two different ways -> two resolved edges
+    # to pkg/utils.py; the dependencies list must collapse them to one entry.
+    archive = _zip_bytes(
+        {
+            "pkg/__init__.py": "import pkg.utils\nfrom . import utils\n",
+            "pkg/utils.py": "x = 1\n",
+        }
+    )
+
+    with TestClient(app) as client:
+        pid = client.post(
+            "/api/projects/zip",
+            files={"file": ("dup.zip", archive, "application/zip")},
+        ).json()["id"]
+
+        graph = client.get(f"/api/projects/{pid}/graph").json()
+        init_id = next(
+            n["id"] for n in graph["nodes"] if n["path"] == "pkg/__init__.py"
+        )
+        util_id = next(n["id"] for n in graph["nodes"] if n["path"] == "pkg/utils.py")
+        # Two distinct resolved edges exist at the graph level (not deduped there).
+        raw = [
+            e for e in graph["edges"]
+            if e["source"] == init_id and e["target"] == util_id
+        ]
+        assert len(raw) == 2
+
+        deps = client.get(
+            f"/api/projects/{pid}/files/{init_id}/dependencies"
+        ).json()
+        util_deps = [d for d in deps["dependencies"] if d["path"] == "pkg/utils.py"]
+        assert len(util_deps) == 1
+
+
 def test_git_import_rejects_non_https() -> None:
     with TestClient(app) as client:
         resp = client.post(

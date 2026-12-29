@@ -48,6 +48,10 @@ def get_dependencies(db: Session, project_id: int, file_id: int) -> dict:
         elif e.target_hint:
             external.append(e.target_hint)
 
+    # A file may import the same target via several statements; collapse to one
+    # entry per file while preserving first-seen order.
+    direct_ids = list(dict.fromkeys(direct_ids))
+
     in_edges = db.scalars(
         select(Edge).where(
             Edge.project_id == project_id,
@@ -57,7 +61,7 @@ def get_dependencies(db: Session, project_id: int, file_id: int) -> dict:
             Edge.target_id == file_id,
         )
     ).all()
-    dependent_ids = [e.source_id for e in in_edges]
+    dependent_ids = list(dict.fromkeys(e.source_id for e in in_edges))
 
     ids = set(direct_ids) | set(dependent_ids)
     paths: dict[int, str] = {}
