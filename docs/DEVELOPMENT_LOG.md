@@ -38,6 +38,16 @@ parser qualified names equal real module names, and only resolves unambiguous
 references — external deps and ambiguous bases are left unresolved with hints,
 rather than guessed.
 
+**Real-repo sanity check + fix.** Imported `psf/requests` end-to-end through the
+real pipeline (117 files, 979 symbols, 94 resolved internal import edges): it
+detected the known `requests` package cycle and ranked `__init__`/`models`/
+`sessions`/`compat` as the hubs — all correct. The check surfaced one bug: a bare
+`from . import utils` mapped the `"."` module to the package `__init__`, creating a
+self-edge instead of an edge to `utils.py`. Fixed in `builder._import_targets` —
+bare relative imports now resolve each name as a submodule (falling back to the
+package only for non-submodule names), and self-edges are dropped. After the fix:
+0 self-import edges and `__init__` resolves to `utils`/`packages` correctly.
+
 ## 2026-12-29 — Phase 3: Static analysis (complete)
 
 **Normalized schema.** `schemas.symbols` defines `ParsedSymbol`, `ParsedImport`,

@@ -45,6 +45,39 @@ class EdgeSpec:
     provenance: str
 
 
+def _import_targets(
+    resolver: ImportResolver, importer: str, language: str | None, imp: ParsedImport
+) -> list[tuple[str | None, str]]:
+    """Expand one import statement into ``(target_path, hint)`` pairs.
+
+    A bare Python relative import (``from . import a, b``) names submodules of the
+    package, so each name is resolved as its own submodule (``.a``, ``.b``) rather
+    than mapping the ``"."`` module to the package ``__init__`` (which produced a
+    self-edge). A name that is not a submodule falls back to the package itself.
+    Every other import maps to a single target from its module string.
+    """
+    is_bare_relative = (
+        language == "python"
+        and imp.is_relative
+        and imp.module != ""
+        and all(ch == "." for ch in imp.module)
+    )
+    if is_bare_relative and imp.names:
+        targets: list[tuple[str | None, str]] = []
+        for name in imp.names:
+            submodule = f"{imp.module}{name}"
+            resolved = resolver.resolve_python(importer, submodule, True)
+            if resolved is not None:
+                targets.append((resolved, submodule))
+            else:
+                # Not a submodule file: the dependency is on the package itself.
+                targets.append((resolver.resolve_python(importer, imp.module, True), imp.module))
+        return targets
+
+    target = resolver.resolve(importer, language, imp.module, imp.is_relative)
+    return [(target, imp.module)]
+
+
 def build_edges(
     files: list[FileInfo],
     symbols: list[SymbolInfo],
@@ -87,25 +120,27 @@ def build_edges(
         language = lang_by_id.get(file_id)
         seen: set[tuple[int | None, str]] = set()
         for imp in imports:
-            target_path = resolver.resolve(importer_path, language, imp.module, imp.is_relative)
-            target_id = id_by_path.get(target_path) if target_path else None
-            key = (target_id, imp.module)
-            if key in seen:
-                continue
-            seen.add(key)
-            edges.append(
-                EdgeSpec(
-                    type="IMPORTS",
-                    source_kind="file",
-                    source_id=file_id,
-                    target_kind="file" if target_id is not None else None,
-                    target_id=target_id,
-                    resolved=target_id is not None,
-                    target_hint=None if target_id is not None else imp.module,
-                    confidence=1.0,
-                    provenance="graph",
+            for target_path, hint in _import_targets(resolver, importer_path, language, imp):
+                target_id = id_by_path.get(target_path) if target_path else None
+                if target_id == file_id:
+                    continue  # a file importing itself is not a real dependency
+                key = (target_id, hint)
+                if key in seen:
+                    continue
+                seen.add(key)
+                edges.append(
+                    EdgeSpec(
+                        type="IMPORTS",
+                        source_kind="file",
+                        source_id=file_id,
+                        target_kind="file" if target_id is not None else None,
+                        target_id=target_id,
+                        resolved=target_id is not None,
+                        target_hint=None if target_id is not None else hint,
+                        confidence=1.0,
+                        provenance="graph",
+                    )
                 )
-            )
 
     # INHERITS: class symbol -> base class symbol (resolved when unambiguous).
     for s in symbols:

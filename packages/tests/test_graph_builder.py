@@ -60,6 +60,40 @@ def test_unresolved_external_import_is_kept_as_hint() -> None:
     assert imp.target_hint == "os"
 
 
+def test_bare_relative_import_resolves_to_submodules() -> None:
+    # pkg/__init__.py does `from . import utils, models` -> submodule edges,
+    # not a self-edge on __init__.
+    files = [
+        FileInfo(id=1, path="pkg/__init__.py", language="python"),
+        FileInfo(id=2, path="pkg/utils.py", language="python"),
+        FileInfo(id=3, path="pkg/models.py", language="python"),
+    ]
+    imports_by_file = {
+        1: [ParsedImport(module=".", names=("utils", "models"), is_relative=True)],
+    }
+    edges = build_edges(files, [], imports_by_file)
+    imports = [e for e in edges if e.type == "IMPORTS"]
+
+    assert all(e.resolved for e in imports)
+    assert {e.target_id for e in imports} == {2, 3}
+    assert all(e.source_id != e.target_id for e in imports)  # no self-edge
+
+
+def test_bare_relative_import_non_submodule_falls_back_to_package() -> None:
+    # `from . import helper` where helper is defined in __init__, not a submodule.
+    files = [
+        FileInfo(id=1, path="pkg/__init__.py", language="python"),
+        FileInfo(id=2, path="pkg/api.py", language="python"),
+    ]
+    imports_by_file = {
+        2: [ParsedImport(module=".", names=("helper",), is_relative=True)],
+    }
+    edges = build_edges(files, [], imports_by_file)
+    imp = next(e for e in edges if e.type == "IMPORTS")
+    assert imp.resolved is True
+    assert imp.source_id == 2 and imp.target_id == 1  # depends on the package
+
+
 def test_ambiguous_inheritance_is_unresolved() -> None:
     files = [FileInfo(id=1, path="a.py", language="python")]
     symbols = [
