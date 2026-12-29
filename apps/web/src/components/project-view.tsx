@@ -137,10 +137,11 @@ export function ProjectView({ id }: { id: number }) {
         </p>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Metric label="Files indexed" value={project.file_count} />
+        <Metric label="Symbols" value={project.symbol_count} />
+        <Metric label="Relationships" value={project.edge_count} />
         <Metric label="Findings" value={project.finding_count} />
-        <Metric label="Languages" value={languages.length} />
       </div>
 
       {languages.length > 0 && (

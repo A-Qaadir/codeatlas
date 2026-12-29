@@ -21,8 +21,15 @@ def _zip_bytes(entries: dict[str, str]) -> bytes:
 def test_zip_import_runs_discovery_end_to_end() -> None:
     archive = _zip_bytes(
         {
-            "src/main.py": "print('hi')\n",
-            "web/app.ts": "export const x = 1;\n",
+            "src/main.py": (
+                "import os\n\n"
+                "class App:\n"
+                "    def run(self):\n"
+                "        return 1\n\n"
+                "def main():\n"
+                "    return App()\n"
+            ),
+            "web/app.ts": "export class Widget {}\nexport const x = 1;\n",
             "README.md": "# demo\n",
             "node_modules/left-pad/index.js": "module.exports = 1;\n",
             "package-lock.json": "{}\n",
@@ -43,6 +50,9 @@ def test_zip_import_runs_discovery_end_to_end() -> None:
         status = client.get(f"/api/projects/{project_id}/status").json()
         assert status["status"] == "completed", status
         assert status["finding_count"] >= 1  # the skipped .env secret
+        # Phase 3: symbols and relationships were extracted.
+        assert status["symbol_count"] >= 3  # class App, method run, function main, ...
+        assert status["edge_count"] >= 1  # IMPORTS os (+ INHERITS where present)
 
         files = client.get(f"/api/projects/{project_id}/files").json()
         paths = {f["path"] for f in files}

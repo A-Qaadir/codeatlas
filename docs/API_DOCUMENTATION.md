@@ -36,8 +36,9 @@ Liveness + database connectivity probe (used by the dashboard).
 | `DELETE` | `/api/projects/{id}` | Delete project + all analysis data (and stored source) |
 
 Import endpoints create the project and schedule a background analysis job
-(intake → discovery). Clients poll `/status` until `status` is `completed` or
-`failed`.
+(intake → discovery → parsing). Clients poll `/status` until `status` is
+`completed` or `failed`. Project detail and status include `file_count`,
+`symbol_count`, `edge_count` and `finding_count`.
 
 ## Planned endpoints (later phases)
 

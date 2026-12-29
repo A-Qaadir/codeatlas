@@ -35,6 +35,8 @@ class ProjectRead(BaseModel):
 
 class ProjectDetail(ProjectRead):
     file_count: int
+    symbol_count: int
+    edge_count: int
     finding_count: int
     latest_run: LatestRun | None
 
@@ -43,6 +45,8 @@ class ProjectStatusRead(BaseModel):
     project_id: int
     status: str
     file_count: int
+    symbol_count: int
+    edge_count: int
     finding_count: int
     latest_run: LatestRun | None
 

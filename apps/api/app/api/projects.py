@@ -31,10 +31,12 @@ from app.schemas.project import (
 from app.services.analysis import run_analysis
 from app.services.projects import (
     detail_payload,
+    edge_count,
     file_count,
     finding_count,
     latest_run,
     name_from_git_url,
+    symbol_count,
 )
 
 router = APIRouter(prefix="/projects", tags=["projects"])
@@ -139,6 +141,8 @@ def get_status(project_id: int, db: Session = Depends(get_db)) -> ProjectStatusR
         project_id=project.id,
         status=project.status,
         file_count=file_count(db, project.id),
+        symbol_count=symbol_count(db, project.id),
+        edge_count=edge_count(db, project.id),
         finding_count=finding_count(db, project.id),
         latest_run=latest_run(db, project.id),
     )

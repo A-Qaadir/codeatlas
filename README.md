@@ -85,6 +85,10 @@ findings. It never executes the imported code.
 - **Phase 2 — Repository intake (complete):** project CRUD, safe Git-HTTPS + ZIP
   import (SSRF / zip-bomb / path-traversal defenses), file discovery + manifest,
   background analysis jobs with status, and the import/overview/explorer UI.
+- **Phase 3 — Static analysis (complete):** Python (`ast`) and JS/TS (Tree-sitter)
+  parsers extracting classes, functions, methods, variables, imports and exports
+  into one normalized schema; symbols plus unresolved IMPORTS/INHERITS edges are
+  persisted; symbol and relationship counts shown in the UI.
 
 Remaining phases are tracked in the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) and
 [development log](docs/DEVELOPMENT_LOG.md).

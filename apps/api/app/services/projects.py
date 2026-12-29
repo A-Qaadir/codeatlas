@@ -7,7 +7,7 @@ from urllib.parse import urlparse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import AnalysisRun, File, Finding, Project
+from app.models import AnalysisRun, Edge, File, Finding, Project, Symbol
 
 
 def file_count(db: Session, project_id: int) -> int:
@@ -19,6 +19,21 @@ def file_count(db: Session, project_id: int) -> int:
 def finding_count(db: Session, project_id: int) -> int:
     return db.scalar(
         select(func.count()).select_from(Finding).where(Finding.project_id == project_id)
+    ) or 0
+
+
+def symbol_count(db: Session, project_id: int) -> int:
+    return db.scalar(
+        select(func.count())
+        .select_from(Symbol)
+        .join(File, Symbol.file_id == File.id)
+        .where(File.project_id == project_id)
+    ) or 0
+
+
+def edge_count(db: Session, project_id: int) -> int:
+    return db.scalar(
+        select(func.count()).select_from(Edge).where(Edge.project_id == project_id)
     ) or 0
 
 
@@ -40,6 +55,8 @@ def detail_payload(db: Session, project: Project) -> dict:
         "status": project.status,
         "created_at": project.created_at,
         "file_count": file_count(db, project.id),
+        "symbol_count": symbol_count(db, project.id),
+        "edge_count": edge_count(db, project.id),
         "finding_count": finding_count(db, project.id),
         "latest_run": latest_run(db, project.id),
     }

@@ -32,6 +32,8 @@ export interface ProjectDetail {
   status: string;
   created_at: string;
   file_count: number;
+  symbol_count: number;
+  edge_count: number;
   finding_count: number;
   latest_run: LatestRun | null;
 }
@@ -40,6 +42,8 @@ export interface ProjectStatus {
   project_id: number;
   status: string;
   file_count: number;
+  symbol_count: number;
+  edge_count: number;
   finding_count: number;
   latest_run: LatestRun | null;
 }

@@ -16,16 +16,21 @@ defends against path traversal and decompression bombs.
 files and files over a size threshold. Detect likely secrets and never store their
 contents. Record path, size and sha-256 hash per file.
 
-**C — Parsing.** Select a parser by extension (Tree-sitter adapters; Python `ast`
-as a reliable second Python parser). Extract normalized nodes — Repository,
-Directory, File, Class, Function, Method, Import, Export, Route, Package — each with
-`path`, `start_line`, `end_line` where available.
+**C — Parsing.** *(Implemented, phase 3.)* Dispatch by language: Python uses the
+standard-library `ast`; JavaScript/TypeScript use Tree-sitter adapters. Extracts
+classes (with base classes), functions, methods, module/class variables, imports
+and exports into the normalized `ParsedSymbol` / `ParsedImport` schema
+(`packages/schemas/symbols.py`), each with `start_line`/`end_line` and a
+module-qualified name. Parse failures are recorded as `parse_error` findings and
+never abort the run.
 
-**D — Relationship construction.** Build typed edges: `CONTAINS`, `IMPORTS`,
-`EXPORTS`, `DECLARES`, `INHERITS`, `DECLARES_ROUTE`, and `CALLS` **only** when
-statically inferable. Resolve relative imports where possible; mark unresolved
-edges (`resolved = false`, `target_hint` set) instead of guessing. Record
-`confidence` and `provenance`.
+**D — Relationship construction.** *(Partial, phase 3 → completed in phase 4.)*
+Phase 3 persists `IMPORTS` edges (file → module) and `INHERITS` edges (class →
+base name) as **unresolved** (`resolved = false`, `target_hint` set) with
+`provenance` and `confidence` — it marks relationships rather than guessing their
+targets. Phase 4 resolves these to concrete files/symbols and adds `CONTAINS`,
+reverse dependencies and cycle detection. `CALLS` is emitted only when statically
+inferable.
 
 **E — Query & presentation.** Repository overview, file/symbol search, dependency
 graph, reverse dependencies, route inventory, complexity proxies and exportable

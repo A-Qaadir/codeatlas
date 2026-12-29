@@ -1,8 +1,9 @@
-"""Background analysis job: intake a repository and discover its files.
+"""Background analysis job: intake, discover and parse a repository.
 
 Runs outside the request lifecycle (FastAPI background task) with its own
-database session. Phase 2 performs intake + discovery; parsing and graph
-construction are added in later phases.
+database session. Phases 2-3: intake + discovery + symbol/import extraction.
+Import and inheritance edges are stored unresolved here; resolving them to
+concrete targets is the graph phase.
 """
 
 from __future__ import annotations
@@ -10,14 +11,17 @@ from __future__ import annotations
 import datetime as dt
 import json
 import shutil
+from pathlib import Path
 
 from analyzer.discovery import DiscoveryLimits, discover
 from analyzer.intake import IntakeError, ZipLimits, clone_repository, safe_extract_zip
+from parsers.base import is_supported
+from parsers.registry import parse_source
 
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.storage import project_source_dir, upload_zip_path
-from app.models import AnalysisRun, File, Finding, Project
+from app.models import AnalysisRun, Edge, File, Finding, Project, Symbol
 
 
 def _utcnow() -> dt.datetime:
@@ -75,16 +79,24 @@ def run_analysis(project_id: int) -> None:
             ),
         )
 
-        for f in result.files:
-            db.add(
-                File(
-                    project_id=project_id,
-                    path=f.path,
-                    language=f.language,
-                    size=f.size,
-                    hash=f.sha256,
-                )
+        file_rows: list[File] = [
+            File(
+                project_id=project_id,
+                path=f.path,
+                language=f.language,
+                size=f.size,
+                hash=f.sha256,
             )
+            for f in result.files
+        ]
+        db.add_all(file_rows)
+        db.flush()  # assign File.id values
+
+        # --- Parsing: extract symbols and relationships (phase 3) ----------
+        for file_row in file_rows:
+            if not is_supported(file_row.language):
+                continue
+            _parse_file_into_db(db, project_id, source, file_row)
 
         for secret_path in result.skipped_secrets:
             db.add(
@@ -128,3 +140,102 @@ def run_analysis(project_id: int) -> None:
         db.commit()
     finally:
         db.close()
+
+
+def _parse_file_into_db(db, project_id: int, source_dir: Path, file_row: File) -> None:
+    """Parse one file and persist its symbols and (unresolved) edges.
+
+    Never raises: parse failures are recorded as findings so one bad file does
+    not abort the whole analysis.
+    """
+    abs_path = source_dir / file_row.path
+    try:
+        text = abs_path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return
+
+    try:
+        parsed = parse_source(file_row.path, file_row.language, text)
+    except Exception as exc:  # noqa: BLE001 - defensive around third-party parsers
+        db.add(
+            Finding(
+                project_id=project_id,
+                category="parse_error",
+                severity="info",
+                evidence_json=json.dumps(
+                    {"path": file_row.path, "error": str(exc)[:300]}
+                ),
+            )
+        )
+        return
+
+    if parsed is None:
+        return
+
+    # Persist symbols; keep (parsed, orm) pairs to attach inheritance edges.
+    pairs = []
+    for ps in parsed.symbols:
+        symbol = Symbol(
+            file_id=file_row.id,
+            kind=ps.kind,
+            name=ps.name,
+            qualified_name=ps.qualified_name,
+            start_line=ps.start_line,
+            end_line=ps.end_line,
+            language=parsed.language,
+        )
+        db.add(symbol)
+        pairs.append((ps, symbol))
+
+    if pairs:
+        db.flush()  # assign Symbol.id values for inheritance edges
+
+    provenance = f"parser:{parsed.language}"
+
+    # IMPORTS edges (file -> module), unresolved; resolution is the graph phase.
+    for imp in parsed.imports:
+        db.add(
+            Edge(
+                project_id=project_id,
+                type="IMPORTS",
+                source_kind="file",
+                source_id=file_row.id,
+                target_kind=None,
+                target_id=None,
+                confidence=1.0,
+                provenance=provenance,
+                resolved=False,
+                target_hint=imp.module,
+            )
+        )
+
+    # INHERITS edges (class symbol -> base name), unresolved.
+    for ps, symbol in pairs:
+        if ps.kind == "class" and ps.bases:
+            for base in ps.bases:
+                db.add(
+                    Edge(
+                        project_id=project_id,
+                        type="INHERITS",
+                        source_kind="symbol",
+                        source_id=symbol.id,
+                        target_kind=None,
+                        target_id=None,
+                        confidence=0.9,
+                        provenance=provenance,
+                        resolved=False,
+                        target_hint=base,
+                    )
+                )
+
+    if parsed.errors:
+        db.add(
+            Finding(
+                project_id=project_id,
+                category="parse_error",
+                severity="info",
+                evidence_json=json.dumps(
+                    {"path": file_row.path, "errors": parsed.errors[:5]}
+                ),
+            )
+        )

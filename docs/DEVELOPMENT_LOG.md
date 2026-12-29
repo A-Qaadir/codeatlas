@@ -2,6 +2,43 @@
 
 Newest first. One entry per milestone or notable decision.
 
+## 2026-12-29 — Phase 3: Static analysis (complete)
+
+**Normalized schema.** `schemas.symbols` defines `ParsedSymbol`, `ParsedImport`,
+`ParseResult` and `module_name_from_path` — a language-independent extraction
+contract.
+
+**Parsers (`packages/parsers`).**
+- `python_parser` (stdlib `ast`): classes with base classes, functions, methods,
+  module/class variables, and `import` / `from … import` statements with source
+  lines and module-qualified names. Syntax errors are reported, not raised.
+- `javascript_parser` (Tree-sitter): classes with `extends` targets (handles both
+  the JS direct form and the TS `extends_clause`; ignores `implements`), methods,
+  function declarations, arrow/function consts, imports and exports (incl.
+  `export { … }` and `export default`). Grammar chosen per file: JS / TS / TSX.
+- `registry.parse_source` dispatches by language and derives the module name.
+
+**Pipeline.** `run_analysis` now parses every supported discovered file, persists
+`Symbol` rows, and stores **unresolved** `IMPORTS` (file → module) and `INHERITS`
+(class → base) edges with `provenance`/`confidence`; resolution is deferred to the
+graph phase. Parse failures become `parse_error` findings without aborting the run.
+
+**API/UI.** Project detail + status now include `symbol_count` and `edge_count`;
+the overview page shows Files / Symbols / Relationships / Findings metrics.
+
+**Verification (this session):**
+- `pytest` → **24 passed**, including parser fixtures (Python: classes, methods,
+  variables, inheritance, relative imports; TS/JS: classes+extends, methods, arrow
+  functions, exports, named imports) and an end-to-end ZIP import asserting
+  `symbol_count >= 3` and `edge_count >= 1`.
+- Frontend build + typecheck pass.
+- Probed the installed Tree-sitter grammars directly to pin the exact node types
+  (fixed TS superclass extraction under `extends_clause`).
+
+**Notes / limitations.** Interfaces, TS type aliases and enums are not yet
+extracted. Edges are intentionally unresolved until phase 4. JS/TS export tracking
+covers the common declaration and clause forms, not every re-export shape.
+
 ## 2026-12-29 — Phase 2: Repository intake (complete)
 
 **Analysis core (`packages/`).** Added a framework-agnostic discovery + intake
