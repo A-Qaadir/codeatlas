@@ -22,12 +22,14 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.storage import project_dir, remove_project_dir, upload_zip_path
 from app.models import File, Project
+from app.schemas.graph import DependencyRead, FindingRead, GraphRead
 from app.schemas.project import (
     FileRead,
     GitImportRequest,
     ProjectDetail,
     ProjectStatusRead,
 )
+from app.services.graph import get_dependencies, get_graph, list_findings
 from app.services.analysis import run_analysis
 from app.services.projects import (
     detail_payload,
@@ -156,6 +158,29 @@ def list_files(project_id: int, db: Session = Depends(get_db)) -> list[File]:
             select(File).where(File.project_id == project_id).order_by(File.path)
         ).all()
     )
+
+
+@router.get("/{project_id}/graph", response_model=GraphRead)
+def project_graph(project_id: int, db: Session = Depends(get_db)) -> dict:
+    _get_project_or_404(db, project_id)
+    return get_graph(db, project_id)
+
+
+@router.get("/{project_id}/files/{file_id}/dependencies", response_model=DependencyRead)
+def file_dependencies(
+    project_id: int, file_id: int, db: Session = Depends(get_db)
+) -> dict:
+    _get_project_or_404(db, project_id)
+    file = db.get(File, file_id)
+    if file is None or file.project_id != project_id:
+        raise HTTPException(status_code=404, detail="File not found")
+    return get_dependencies(db, project_id, file_id)
+
+
+@router.get("/{project_id}/findings", response_model=list[FindingRead])
+def project_findings(project_id: int, db: Session = Depends(get_db)) -> list[dict]:
+    _get_project_or_404(db, project_id)
+    return list_findings(db, project_id)
 
 
 @router.post("/{project_id}/reanalyze", response_model=ProjectDetail)

@@ -2,6 +2,42 @@
 
 Newest first. One entry per milestone or notable decision.
 
+## 2026-12-29 — Phase 4: Graph engine (complete)
+
+**Graph core (`packages/graph`).**
+- `resolver` — path-based import resolution (the carefully-handled concern from
+  the phase 3 review). Python: relative imports against the importer's package by
+  dot level; absolute imports try the path-derived module then a *unique* suffix
+  match (handles src/-style roots). JS/TS: relative specifiers with extension and
+  `index.*` fallbacks. Bare/external specifiers (`react`, `os`) stay unresolved.
+  `base_simple_name` reduces inheritance bases (`pkg.Store<T>` → `Store`).
+- `builder` — pure `build_edges(files, symbols, imports_by_file)` producing typed
+  `EdgeSpec`s: `CONTAINS` (file→symbol), `IMPORTS` (file→file or external hint),
+  `INHERITS` (class→class, resolved only when the base name is unambiguous).
+- `analysis` — iterative Tarjan SCC `find_cycles` (incl. self-edges), `degrees`
+  and `highly_connected` over the resolved internal import graph.
+
+**Pipeline.** `run_analysis` refactored: parse all files first (collecting symbols
++ imports), then build edges globally, persist them, and emit
+`circular_dependency` (warning) and `highly_connected` (info) findings.
+
+**API/UI.** New read endpoints: `/graph` (nodes + resolved import edges),
+`/files/{id}/dependencies` (direct + reverse deps + external specifiers), and
+`/findings`. Overview page gained a Findings panel.
+
+**Verification (this session):**
+- `pytest` → **40 passed**, including resolver tests (Python relative/parent/
+  absolute/suffix, JS extension+index, external unresolved), Tarjan cycle +
+  hub tests, builder tests (resolved cycle, unresolved external, ambiguous
+  inheritance), and an end-to-end ZIP of two mutually-importing files asserting a
+  `circular_dependency` finding and correct graph/dependency query results.
+- Frontend build + typecheck pass.
+
+**Design decision.** Import resolution matches by **file path**, never by assuming
+parser qualified names equal real module names, and only resolves unambiguous
+references — external deps and ambiguous bases are left unresolved with hints,
+rather than guessed.
+
 ## 2026-12-29 — Phase 3: Static analysis (complete)
 
 **Normalized schema.** `schemas.symbols` defines `ParsedSymbol`, `ParsedImport`,

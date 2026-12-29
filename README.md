@@ -87,8 +87,11 @@ findings. It never executes the imported code.
   background analysis jobs with status, and the import/overview/explorer UI.
 - **Phase 3 — Static analysis (complete):** Python (`ast`) and JS/TS (Tree-sitter)
   parsers extracting classes, functions, methods, variables, imports and exports
-  into one normalized schema; symbols plus unresolved IMPORTS/INHERITS edges are
-  persisted; symbol and relationship counts shown in the UI.
+  into one normalized schema; symbol and relationship counts shown in the UI.
+- **Phase 4 — Graph engine (complete):** path-based import resolution (Python
+  relative/absolute, JS/TS relative with extension + index), containment and
+  inheritance edges, circular-dependency detection, highly-connected modules,
+  and graph / dependency / findings query endpoints with a findings panel in the UI.
 
 Remaining phases are tracked in the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) and
 [development log](docs/DEVELOPMENT_LOG.md).

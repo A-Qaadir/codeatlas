@@ -63,6 +63,30 @@ def test_zip_import_runs_discovery_end_to_end() -> None:
         assert ".env" not in paths
 
 
+def test_circular_dependency_and_graph_queries() -> None:
+    archive = _zip_bytes({"a.py": "import b\n", "b.py": "import a\n"})
+
+    with TestClient(app) as client:
+        pid = client.post(
+            "/api/projects/zip",
+            files={"file": ("cyc.zip", archive, "application/zip")},
+        ).json()["id"]
+
+        findings = client.get(f"/api/projects/{pid}/findings").json()
+        assert "circular_dependency" in {f["category"] for f in findings}
+
+        graph = client.get(f"/api/projects/{pid}/graph").json()
+        assert len(graph["nodes"]) == 2
+        assert len(graph["edges"]) == 2  # a -> b and b -> a (both resolved)
+
+        a_id = next(n["id"] for n in graph["nodes"] if n["path"] == "a.py")
+        deps = client.get(
+            f"/api/projects/{pid}/files/{a_id}/dependencies"
+        ).json()
+        assert any(d["path"] == "b.py" for d in deps["dependencies"])
+        assert any(d["path"] == "b.py" for d in deps["dependents"])
+
+
 def test_git_import_rejects_non_https() -> None:
     with TestClient(app) as client:
         resp = client.post(

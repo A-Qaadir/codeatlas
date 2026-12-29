@@ -35,6 +35,14 @@ Liveness + database connectivity probe (used by the dashboard).
 | `POST` | `/api/projects/{id}/reanalyze` | Re-run analysis |
 | `DELETE` | `/api/projects/{id}` | Delete project + all analysis data (and stored source) |
 
+## Graph queries (phase 4 — implemented)
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/api/projects/{id}/graph` | File nodes + resolved internal IMPORTS edges `{source, target}` |
+| `GET` | `/api/projects/{id}/files/{file_id}/dependencies` | Direct `dependencies`, `dependents` (reverse deps), and `external` specifiers |
+| `GET` | `/api/projects/{id}/findings` | Findings: circular dependencies, highly-connected modules, skipped secrets, parse issues, limits |
+
 Import endpoints create the project and schedule a background analysis job
 (intake → discovery → parsing). Clients poll `/status` until `status` is
 `completed` or `failed`. Project detail and status include `file_count`,
@@ -44,8 +52,7 @@ Import endpoints create the project and schedule a background analysis job
 
 | Phase | Endpoint | Purpose |
 |---|---|---|
-| 3–4 | `GET /api/projects/{id}/symbols` · `/graph` | Symbols and dependency graph |
-| 5 | `GET /api/projects/{id}/search` | File/symbol search |
-| 6 | `GET /api/projects/{id}/routes` · `/findings` · `/report` | Routes, findings, exports |
+| 5 | `GET /api/projects/{id}/symbols` · `/search` | Symbol listing and file/symbol search |
+| 6 | `GET /api/projects/{id}/routes` · `/report` | Route inventory and exports |
 
 These are the planned contract; each is specified and tested as its phase lands.

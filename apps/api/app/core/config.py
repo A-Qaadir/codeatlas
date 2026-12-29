@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     analysis_timeout_seconds: int = 600
     git_clone_timeout_seconds: int = 300
 
+    # A file whose (fan_in + fan_out) in the import graph is >= this is flagged
+    # as a highly-connected module.
+    hub_degree_threshold: int = 8
+
     # --- Optional AI (never required for core features) --------------------
     ai_provider: str | None = None            # e.g. "openai", "anthropic"
     ai_api_key: str | None = None             # user-supplied; stays server-side

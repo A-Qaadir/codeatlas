@@ -24,13 +24,22 @@ and exports into the normalized `ParsedSymbol` / `ParsedImport` schema
 module-qualified name. Parse failures are recorded as `parse_error` findings and
 never abort the run.
 
-**D — Relationship construction.** *(Partial, phase 3 → completed in phase 4.)*
-Phase 3 persists `IMPORTS` edges (file → module) and `INHERITS` edges (class →
-base name) as **unresolved** (`resolved = false`, `target_hint` set) with
-`provenance` and `confidence` — it marks relationships rather than guessing their
-targets. Phase 4 resolves these to concrete files/symbols and adds `CONTAINS`,
-reverse dependencies and cycle detection. `CALLS` is emitted only when statically
-inferable.
+**D — Relationship construction.** *(Implemented, phase 4.)* Edges are built in
+`packages/graph`: `CONTAINS` (file → symbol), `IMPORTS` (file → file) and
+`INHERITS` (class → base class). Import resolution is done **by file path**, not
+by assuming the parser's path-based qualified names equal real module names:
+Python relative imports resolve against the importer's package (dot levels),
+absolute imports try the path-derived module then a unique suffix match (src/-
+style roots); JS/TS relative specifiers resolve with extension and `index.*`
+fallbacks. A reference is resolved only when unambiguous — otherwise it is kept
+`resolved = false` with a `target_hint` (external packages like `react`/`os`
+stay unresolved by design). `confidence`/`provenance` are recorded on every edge.
+`CALLS` is emitted only when statically inferable (not yet).
+
+**Graph analyses.** Over the resolved internal file-import graph: circular
+dependencies (Tarjan SCCs + self-edges) and highly-connected modules
+(`fan_in + fan_out >= threshold`) are recorded as findings; direct and reverse
+dependencies are queryable per file.
 
 **E — Query & presentation.** Repository overview, file/symbol search, dependency
 graph, reverse dependencies, route inventory, complexity proxies and exportable

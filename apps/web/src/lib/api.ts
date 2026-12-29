@@ -55,6 +55,13 @@ export interface RepoFile {
   size: number;
 }
 
+export interface Finding {
+  id: number;
+  category: string;
+  severity: string;
+  evidence: Record<string, unknown>;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE_URL}${path}`, {
     cache: "no-store",
@@ -114,6 +121,10 @@ export function importZip(file: File, name?: string): Promise<ProjectDetail> {
 
 export function deleteProject(id: number): Promise<void> {
   return request<void>(`/api/projects/${id}`, { method: "DELETE" });
+}
+
+export function listFindings(id: number, signal?: AbortSignal): Promise<Finding[]> {
+  return request<Finding[]>(`/api/projects/${id}/findings`, { signal });
 }
 
 export function reanalyzeProject(id: number): Promise<ProjectDetail> {

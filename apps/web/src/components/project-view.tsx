@@ -5,12 +5,15 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { FileTree } from "@/components/file-tree";
+import { FindingsPanel } from "@/components/findings-panel";
 import { StatusBadge } from "@/components/status-badge";
 import {
   deleteProject,
   getProject,
   listFiles,
+  listFindings,
   reanalyzeProject,
+  type Finding,
   type ProjectDetail,
   type RepoFile,
 } from "@/lib/api";
@@ -20,13 +23,18 @@ export function ProjectView({ id }: { id: number }) {
 
   const [project, setProject] = useState<ProjectDetail | null>(null);
   const [files, setFiles] = useState<RepoFile[]>([]);
+  const [findings, setFindings] = useState<Finding[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
       const p = await getProject(id);
       setProject(p);
-      if (p.status === "completed") setFiles(await listFiles(id));
+      if (p.status === "completed") {
+        const [f, fd] = await Promise.all([listFiles(id), listFindings(id)]);
+        setFiles(f);
+        setFindings(fd);
+      }
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load project");
@@ -159,6 +167,13 @@ export function ProjectView({ id }: { id: number }) {
           </ul>
         </section>
       )}
+
+      <section className="rounded-xl border border-white/10 bg-white/[0.02] p-5">
+        <h2 className="text-sm font-medium text-zinc-200">Findings</h2>
+        <div className="mt-3">
+          <FindingsPanel findings={findings} />
+        </div>
+      </section>
 
       <section className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
         <h2 className="px-2 py-1 text-sm font-medium text-zinc-200">File explorer</h2>
