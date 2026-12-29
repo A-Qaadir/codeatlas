@@ -1,0 +1,14 @@
+[project]
+name = "codeatlas-api"
+version = "0.1.0"
+description = "CodeAtlas backend: safe static-analysis API for understanding codebases."
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+pythonpath = [".", "../../packages"]
+testpaths = ["app/tests", "../../packages/tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"

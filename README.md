@@ -1,0 +1,86 @@
+# CodeAtlas
+
+**Intelligent Codebase Analysis Platform** — turn an unfamiliar repository into an
+explorable map of its architecture. CodeAtlas safely indexes source code, extracts
+files, symbols, imports and relationships, and presents them as searchable views
+and an interactive dependency graph.
+
+> Core analysis is deterministic and runs locally. It **never executes** the code it
+> inspects, and it works with **no AI provider** configured. Optional AI can later
+> explain already-extracted facts, with citations to source locations.
+
+---
+
+## Monorepo layout
+
+```
+codeatlas/
+├─ apps/
+│  ├─ web/     # Next.js + TypeScript + Tailwind frontend
+│  └─ api/     # FastAPI + SQLAlchemy backend
+├─ packages/   # language-neutral analysis core (analyzer, parsers, graph, schemas)
+├─ tests/      # fixtures, integration, e2e
+├─ docs/       # architecture, decisions (ADRs), api, research
+└─ scripts/    # benchmark + dev helpers
+```
+
+See [docs/SYSTEM_ARCHITECTURE.md](docs/SYSTEM_ARCHITECTURE.md) for the design and
+[docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) for the 8-phase plan.
+
+## Requirements
+
+- **Python 3.12** (3.13+ not yet verified against the tree-sitter wheels)
+- **Node.js 20+** and npm
+- **Git**
+
+## Quick start
+
+### 1. Backend (FastAPI)
+
+```powershell
+cd apps/api
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+alembic upgrade head          # create the SQLite schema
+uvicorn app.main:app --reload --port 8000
+```
+
+- API root: <http://localhost:8000/>
+- Interactive docs (Swagger): <http://localhost:8000/docs>
+- Health check: <http://localhost:8000/api/health>
+
+Run the backend tests:
+
+```powershell
+cd apps/api
+.\.venv\Scripts\python.exe -m pytest
+```
+
+### 2. Frontend (Next.js)
+
+```powershell
+cd apps/web
+npm install
+copy .env.local.example .env.local   # points the UI at the backend
+npm run dev
+```
+
+Open <http://localhost:3000>. The dashboard shows a live **Backend connection**
+card that confirms the frontend can reach the API end-to-end.
+
+## Status
+
+**Phase 1 — Foundation (complete):** monorepo, Next.js + FastAPI skeletons, SQLite +
+SQLAlchemy models, Alembic migrations, `/api/health`, and frontend↔backend wiring.
+Remaining phases are tracked in the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) and
+[development log](docs/DEVELOPMENT_LOG.md).
+
+## Security
+
+CodeAtlas treats every analysed repository as untrusted input. See
+[SECURITY.md](SECURITY.md).
+
+## License
+
+To be decided before first public release (an OSI-approved open-source license).
