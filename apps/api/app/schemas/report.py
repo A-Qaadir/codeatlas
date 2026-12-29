@@ -61,3 +61,11 @@ class ReportRead(BaseModel):
     findings: list[dict[str, Any]]
     cycles: list[list[str]]
     hotspots: list[dict[str, Any]]
+
+
+class SummaryRead(BaseModel):
+    """Optional AI summary. ``enabled`` is False when no AI provider is configured."""
+
+    enabled: bool
+    provider: str | None = None
+    summary: str | None = None

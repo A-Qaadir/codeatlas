@@ -48,8 +48,14 @@ class Settings(BaseSettings):
     hub_degree_threshold: int = 8
 
     # --- Optional AI (never required for core features) --------------------
-    ai_provider: str | None = None            # e.g. "openai", "anthropic"
+    # The whole platform works with no AI configured. When a provider AND an
+    # api key are both set, the project summary endpoint becomes available;
+    # otherwise it reports that AI is disabled. Keys stay server-side.
+    ai_provider: str | None = None            # "anthropic" | "openai" | "openai-compatible"
     ai_api_key: str | None = None             # user-supplied; stays server-side
+    ai_model: str | None = None               # optional; sensible default per provider
+    ai_base_url: str | None = None            # for "openai-compatible" gateways
+    ai_timeout_seconds: int = 30
 
 
 @lru_cache

@@ -59,6 +59,21 @@ def test_safe_extract_rejects_decompression_bomb(tmp_path: Path) -> None:
         safe_extract_zip(zip_path, tmp_path / "out", ZipLimits(max_total_bytes=1000))
 
 
+def test_safe_extract_skips_symlink_entries(tmp_path: Path) -> None:
+    zip_path = tmp_path / "link.zip"
+    with zipfile.ZipFile(zip_path, "w") as zf:
+        info = zipfile.ZipInfo("link.txt")
+        info.external_attr = (0o120000 | 0o777) << 16  # symlink mode bits
+        zf.writestr(info, "/etc/passwd")  # link target as content
+        zf.writestr("real.txt", "ok\n")
+    dest = tmp_path / "out"
+
+    safe_extract_zip(zip_path, dest)
+
+    assert (dest / "real.txt").exists()
+    assert not (dest / "link.txt").exists()  # symlink entry skipped
+
+
 def test_safe_extract_rejects_non_zip(tmp_path: Path) -> None:
     bad = tmp_path / "not.zip"
     bad.write_text("i am not a zip", encoding="utf-8")

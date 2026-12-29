@@ -26,7 +26,7 @@ from fastapi.responses import PlainTextResponse
 
 from app.schemas.code import FileContentRead, SearchResult, SymbolRead
 from app.schemas.graph import DependencyRead, FindingRead, GraphRead
-from app.schemas.report import Metrics, RouteRead
+from app.schemas.report import Metrics, RouteRead, SummaryRead
 from app.schemas.project import (
     FileRead,
     GitImportRequest,
@@ -41,6 +41,7 @@ from app.services.insights import (
     get_routes,
     render_markdown,
 )
+from app.services.ai import AIError, ai_enabled, generate_summary
 from app.services.analysis import run_analysis
 from app.services.projects import (
     detail_payload,
@@ -258,6 +259,25 @@ def project_report(
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
     return report
+
+
+@router.get("/{project_id}/summary", response_model=SummaryRead)
+def project_summary(project_id: int, db: Session = Depends(get_db)) -> SummaryRead:
+    """Natural-language summary. Returns ``enabled=False`` when AI is not configured.
+
+    When enabled, this calls the user-configured AI provider on their account, so it
+    may incur cost — it is generated on demand, never automatically.
+    """
+    project = _get_project_or_404(db, project_id)
+    settings = get_settings()
+    if not ai_enabled(settings):
+        return SummaryRead(enabled=False)
+    report = build_report(db, project)
+    try:
+        summary = generate_summary(settings, report)
+    except AIError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return SummaryRead(enabled=True, provider=settings.ai_provider, summary=summary)
 
 
 @router.post("/{project_id}/reanalyze", response_model=ProjectDetail)

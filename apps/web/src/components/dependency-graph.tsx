@@ -14,94 +14,33 @@ import {
 import "@xyflow/react/dist/style.css";
 
 import type { GraphData } from "@/lib/api";
+import { computeLayout, placementPosition, shortLabel } from "@/lib/graph-layout";
 
-/** Last two path segments (parentdir/name), to disambiguate like-named files. */
-function shortLabel(path: string): string {
-  const parts = path.split("/").filter(Boolean);
-  if (parts.length <= 1) return path;
-  return parts.slice(-2).join("/");
-}
-
-/** Deterministic left-to-right layered layout (longest-path, cycle-bounded). */
+/** Turn the pure layout into styled React Flow nodes/edges. */
 function buildLayout(
   data: GraphData,
   selectedId: number | null,
   cycleIds: Set<number>,
   hubIds: Set<number>,
 ): { nodes: Node[]; edges: Edge[]; hidden: number } {
-  const inEdges = new Set<number>();
-  data.edges.forEach((e) => {
-    inEdges.add(e.source);
-    inEdges.add(e.target);
-  });
-  const connected = data.nodes.filter((n) => inEdges.has(n.id));
+  const { placements, hidden } = computeLayout(data);
 
-  // Cycle-safe BFS layering (shortest path from roots); longest-path would push
-  // nodes in a cycle arbitrarily far right.
-  const adj = new Map<number, number[]>();
-  const indeg = new Map<number, number>();
-  connected.forEach((n) => {
-    adj.set(n.id, []);
-    indeg.set(n.id, 0);
-  });
-  for (const e of data.edges) {
-    if (adj.has(e.source) && adj.has(e.target)) {
-      adj.get(e.source)!.push(e.target);
-      indeg.set(e.target, (indeg.get(e.target) ?? 0) + 1);
-    }
-  }
-
-  const layer: Record<number, number> = {};
-  const queue: number[] = [];
-  connected.forEach((n) => {
-    if ((indeg.get(n.id) ?? 0) === 0) {
-      layer[n.id] = 0;
-      queue.push(n.id);
-    }
-  });
-  if (queue.length === 0 && connected.length > 0) {
-    layer[connected[0].id] = 0; // all nodes are in cycles: seed with the first
-    queue.push(connected[0].id);
-  }
-  const visited = new Set<number>(queue);
-  while (queue.length) {
-    const u = queue.shift()!;
-    for (const v of adj.get(u) ?? []) {
-      if (!visited.has(v)) {
-        visited.add(v);
-        layer[v] = (layer[u] ?? 0) + 1;
-        queue.push(v);
-      }
-    }
-  }
-  connected.forEach((n) => {
-    if (layer[n.id] === undefined) layer[n.id] = 0;
-  });
-
-  const byLayer: Record<number, number[]> = {};
-  connected.forEach((n) => {
-    (byLayer[layer[n.id]] ??= []).push(n.id);
-  });
-
-  const pathById = new Map(data.nodes.map((n) => [n.id, n.path]));
-  const nodes: Node[] = connected.map((n) => {
-    const col = layer[n.id];
-    const row = byLayer[col].indexOf(n.id);
-    const selected = n.id === selectedId;
-    const inCycle = cycleIds.has(n.id);
-    const isHub = hubIds.has(n.id);
+  const nodes: Node[] = placements.map((p) => {
+    const selected = p.id === selectedId;
+    const inCycle = cycleIds.has(p.id);
+    const isHub = hubIds.has(p.id);
     const border = selected
       ? "2px solid #818cf8"
       : inCycle
         ? "1px solid #f59e0b"
         : "1px solid rgba(255,255,255,0.14)";
     return {
-      id: String(n.id),
-      position: { x: col * 240 + 24, y: row * 64 + 24 },
+      id: String(p.id),
+      position: placementPosition(p),
       data: {
         label: (
           <span
-            title={n.path}
+            title={p.path}
             style={{
               display: "block",
               overflow: "hidden",
@@ -109,7 +48,7 @@ function buildLayout(
               whiteSpace: "nowrap",
             }}
           >
-            {shortLabel(n.path)}
+            {shortLabel(p.path)}
           </span>
         ),
       },
@@ -145,7 +84,7 @@ function buildLayout(
     };
   });
 
-  return { nodes, edges, hidden: data.nodes.length - connected.length };
+  return { nodes, edges, hidden };
 }
 
 export function DependencyGraph({

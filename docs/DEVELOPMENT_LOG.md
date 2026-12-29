@@ -2,6 +2,39 @@
 
 Newest first. One entry per milestone or notable decision.
 
+## 2026-12-29 — Phase 7: Testing + optional AI (complete)
+
+**Optional AI adapter (off by default).** `services/ai.py` adds a provider-agnostic
+summary generator: `ai_enabled(settings)` is True only when both `ai_provider` and
+`ai_api_key` are set, so the core works with no AI. Providers: `anthropic` (POST
+/v1/messages), `openai` and `openai-compatible` (chat/completions, custom base URL).
+`httpx` is imported lazily so it is only needed when AI is actually used. New
+endpoint `GET /{id}/summary` returns `{enabled:false}` when unconfigured and
+generates on demand otherwise (502 on provider error). **Only the deterministic
+Markdown report is sent to the provider** — never raw source; secret files are never
+indexed. Overview gained an on-demand "Generate AI summary" control that degrades to
+a clear "not configured" message.
+
+**Expanded tests.**
+- Backend: `test_ai.py` (disabled-by-default, prompt building, provider-response
+  parsing via a monkeypatched HTTP layer — no network), `test_security.py` (the
+  file-content reader rejects relative and absolute path traversal, reads contained
+  files), and a ZIP-symlink-skip test added to `test_intake.py`. **62 passed.**
+- Frontend: introduced **Vitest** (node env, pure-logic only). Extracted the graph
+  layout maths into `lib/graph-layout.ts` (testable, no JSX) consumed by
+  `dependency-graph.tsx`, and tested layering, isolated-node hiding, cycle safety,
+  and the report-URL builder. **8 passed.** (Used vitest 5 with `@types/node` bumped
+  to ^22 to avoid the older esbuild/vite advisories in the 2.x line — 0 vulns.)
+
+**Benchmark.** `scripts/benchmark.py` generates synthetic files in memory and times
+the two CPU-bound stages (parsing, cycle detection), reporting throughput. It never
+touches the DB/API/network and never executes analyzed code. Local run: ~7,000
+files/s parsing on 1,000 synthetic files.
+
+**Verification:** backend `pytest` 62 passed; frontend `vitest` 8 passed;
+`next build` + typecheck clean; live check confirmed the summary endpoint reports
+disabled and the overview's AI control shows the graceful message.
+
 ## 2026-12-29 — Phase 6: Advanced insights (complete)
 
 **Route/API detection.** Parsers now emit `ParsedRoute`s:

@@ -58,13 +58,21 @@ Liveness + database connectivity probe (used by the dashboard).
 | `GET` | `/api/projects/{id}/routes` | Detected API routes (method, path, framework, file, handler) |
 | `GET` | `/api/projects/{id}/metrics` | Counts by language, symbol kind, edge type, route method, finding category |
 | `GET` | `/api/projects/{id}/report?format=json\|md` | Reproducible analysis report; `md` downloads as a Markdown file |
+| `GET` | `/api/projects/{id}/summary` | **Optional** AI summary. Returns `{enabled:false}` when no AI provider is configured; otherwise generates on demand from the report |
 
 Import endpoints create the project and schedule a background analysis job
 (intake → discovery → parsing). Clients poll `/status` until `status` is
 `completed` or `failed`. Project detail and status include `file_count`,
 `symbol_count`, `edge_count` and `finding_count`.
 
-## Planned endpoints (later phases)
+## Optional AI
 
-Phase 7 adds an optional AI-summary endpoint; the core API is otherwise complete.
-Each endpoint is specified and tested as its phase lands.
+The AI summary is strictly optional. Set `CODEATLAS_AI_PROVIDER`
+(`anthropic` | `openai` | `openai-compatible`) and `CODEATLAS_AI_API_KEY` to enable
+it; the key stays server-side and is never returned to the browser. Only the
+deterministic analysis report (metrics, routes, cycles, hotspots) is sent to the
+provider — never raw source code, and secret files are never indexed. The summary
+is generated on demand, so it only incurs provider cost when explicitly requested.
+
+The full API is now implemented; phase 8 covers release packaging only (no new
+endpoints).

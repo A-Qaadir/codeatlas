@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { AiSummary } from "@/components/ai-summary";
 import { FileTree } from "@/components/file-tree";
 import { FindingsPanel } from "@/components/findings-panel";
 import { RoutesPanel } from "@/components/routes-panel";
@@ -192,6 +193,15 @@ export function ProjectView({ id }: { id: number }) {
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {project.status === "completed" && (
+        <section className="rounded-xl border border-white/10 bg-white/[0.02] p-5">
+          <h2 className="text-sm font-medium text-zinc-200">AI summary</h2>
+          <div className="mt-3">
+            <AiSummary id={id} />
+          </div>
         </section>
       )}
 

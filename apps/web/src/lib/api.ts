@@ -127,6 +127,12 @@ export interface SearchResult {
   symbols: Symbol[];
 }
 
+export interface SummaryInfo {
+  enabled: boolean;
+  provider: string | null;
+  summary: string | null;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE_URL}${path}`, {
     cache: "no-store",
@@ -244,6 +250,11 @@ export function listRoutes(id: number, signal?: AbortSignal): Promise<RouteInfo[
 /** Absolute URL for the analysis report (for download / open-in-tab). */
 export function reportUrl(id: number, format: "json" | "md"): string {
   return `${API_BASE_URL}/api/projects/${id}/report?format=${format}`;
+}
+
+/** Optional AI summary; returns enabled=false when no AI provider is configured. */
+export function getSummary(id: number, signal?: AbortSignal): Promise<SummaryInfo> {
+  return request<SummaryInfo>(`/api/projects/${id}/summary`, { signal });
 }
 
 export function reanalyzeProject(id: number): Promise<ProjectDetail> {

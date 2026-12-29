@@ -101,6 +101,13 @@ findings. It never executes the imported code.
   Express, Next.js app/pages routers), project metrics (languages, symbol kinds,
   edge/import stats, route methods), and a reproducible analysis **report** export
   (JSON + downloadable Markdown). Routes + metrics surface on the overview.
+- **Phase 7 — Testing + optional AI (complete):** expanded test suites (security
+  tests for the file-content traversal guard and ZIP symlink skipping; frontend
+  Vitest unit tests for the graph layout and API client), a `scripts/benchmark.py`
+  performance harness, and an **optional** AI summary adapter (Anthropic / OpenAI /
+  OpenAI-compatible). AI is off by default — the whole product works with no AI
+  configured, and the summary endpoint reports `enabled: false` until a provider
+  and key are set. Only the deterministic report is ever sent to the provider.
 
 Remaining phases are tracked in the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) and
 [development log](docs/DEVELOPMENT_LOG.md).
