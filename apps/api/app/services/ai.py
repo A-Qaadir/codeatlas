@@ -16,11 +16,12 @@ from __future__ import annotations
 from app.core.config import Settings
 from app.services.insights import render_markdown
 
-# Default model per provider; overridable via ``ai_model``.
+# Default model per provider; overridable via ``ai_model``. Cost-conscious
+# defaults (the summary is optional); callers can point at a larger model.
 _DEFAULT_MODELS = {
-    "anthropic": "claude-3-5-haiku-latest",
-    "openai": "gpt-4o-mini",
-    "openai-compatible": "gpt-4o-mini",
+    "anthropic": "claude-haiku-5-5",
+    "openai": "gpt-4.1-mini",
+    "openai-compatible": "gpt-4.1-mini",
 }
 
 _SYSTEM = (
@@ -92,7 +93,10 @@ def _call_anthropic(settings: Settings, model: str, prompt: str) -> str:  # prag
     data = _http_post(
         "https://api.anthropic.com/v1/messages",
         headers={
+            # api.anthropic.com accepts x-api-key (REST) and the SDK uses
+            # Authorization: Bearer — send both so either path works.
             "x-api-key": settings.ai_api_key or "",
+            "authorization": f"Bearer {settings.ai_api_key or ''}",
             "anthropic-version": "2023-06-01",
             "content-type": "application/json",
         },

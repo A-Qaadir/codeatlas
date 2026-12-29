@@ -96,7 +96,9 @@ def test_generate_summary_anthropic_parses_response(monkeypatch: pytest.MonkeyPa
     out = ai.generate_summary(Settings(ai_provider="anthropic", ai_api_key="k"), _report())
     assert out == "A tidy FastAPI service."
     assert captured["url"].endswith("/v1/messages")
+    # Both auth headers are sent so either REST (x-api-key) or SDK (Bearer) works.
     assert captured["headers"]["x-api-key"] == "k"
+    assert captured["headers"]["authorization"] == "Bearer k"
 
 
 def test_generate_summary_openai_parses_response(monkeypatch: pytest.MonkeyPatch) -> None:

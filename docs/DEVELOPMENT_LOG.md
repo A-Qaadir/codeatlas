@@ -8,7 +8,10 @@ Newest first. One entry per milestone or notable decision.
 summary generator: `ai_enabled(settings)` is True only when both `ai_provider` and
 `ai_api_key` are set, so the core works with no AI. Providers: `anthropic` (POST
 /v1/messages), `openai` and `openai-compatible` (chat/completions, custom base URL).
-`httpx` is imported lazily so it is only needed when AI is actually used. New
+`httpx` is imported lazily so it is only needed when AI is actually used. The
+Anthropic call sends both `x-api-key` (REST) and `Authorization: Bearer` (SDK) so
+either auth path works; default models are pinned to current cost-conscious ones
+(`claude-haiku-5-5`, `gpt-4.1-mini`), overridable via `ai_model`. New
 endpoint `GET /{id}/summary` returns `{enabled:false}` when unconfigured and
 generates on demand otherwise (502 on provider error). **Only the deterministic
 Markdown report is sent to the provider** — never raw source; secret files are never
